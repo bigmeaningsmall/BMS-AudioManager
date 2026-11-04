@@ -2,7 +2,7 @@
 
 A Unity audio management system featuring 3-source crossfading, an event-driven architecture, spatial audio, and inspector-driven audio zones. Audio is organised through **asset-based SoundDefinitions** grouped into loadable **SoundBanks**, and addressed in code by a generated, compile-safe **`SoundId`** enum — no magic strings, no `Resources` dependency. Designed for small-to-medium projects requiring clean audio transitions and flexible sound management.
 
-**Unity Version:** 6000.4.8f1+
+**Unity Version:** 6000.3+ (developed on 6000.4.8f1)
 **Optional Dependency:** `com.unity.splines` (required only for SplineFollower components)
 
 > **The v3 line is a major, breaking change from v2.2.0.** Clip loading moved off `Resources` strings onto SoundDefinition assets + a typed `SoundId` API. See [CHANGELOG](CHANGELOG.md) for the migration summary.
@@ -402,12 +402,18 @@ Requires the `com.unity.splines` package to be installed.
 `SplineFollower` moves an AudioSource along a Unity Spline path tracking the closest point to a target Transform. Useful for river sounds, road traffic, or any audio source that should hug a path rather than emit from a fixed point.
 
 **Key settings:**
-- `proximityThreshold` - how close the target must be to activate
+- `proximityThreshold` - how close the target must be to the spline for the follower to track it
 - `movementSpeed` - how fast the follower tracks along the spline
 - `smoothing` - smoothing factor (0–1) for position transitions
-- `sleepThreshold` / `sleepCheckInterval` - distance at which the follower enters sleep mode to save performance
+- `equidistantThreshold` - how much closer another part of the spline must be before the follower switches to it (stops flip-flopping on U-bends and figure-8s)
+- `rejoinMaxSpeed` / `rejoinSmoothTime` - how gently the follower moves back onto the spline after the target leaves a closed spline
+- `sleepManager.sleepThreshold` / `sleepManager.sleepCheckInterval` - distance at which the follower enters sleep mode to save performance
 
-`SimplifiedSplineFollower` is a lightweight version for simpler cases where proximity detection and inside/outside zone logic are not needed.
+**Closed splines** (the target can be inside the loop):
+- `directFollowInsideClosedSpline` - follow the target directly while it's inside
+- `onlyTrackInsideClosedSpline` - ignore the target while it's outside
+- `insidePositionMode` - while inside, sit near the target (`RelativeToTarget`) or at the spline's origin (`FixedOffset`), plus `positionOffset`
+- `transitionTime` - how long the follower takes to move off the spline when the target enters
 
 ---
 

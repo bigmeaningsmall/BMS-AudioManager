@@ -841,7 +841,11 @@ public class AudioManager : MonoBehaviour
     public void StopAllLoopedSFX()
     {
         // Find all AudioSourceType components and filter for SFX
+#if UNITY_6000_4_OR_NEWER
         AudioSourceType[] allAudioTypes = FindObjectsByType<AudioSourceType>();
+#else
+        AudioSourceType[] allAudioTypes = FindObjectsByType<AudioSourceType>(FindObjectsSortMode.None);
+#endif
         int stoppedCount = 0;
         
         foreach (var audioType in allAudioTypes)
@@ -865,7 +869,11 @@ public class AudioManager : MonoBehaviour
     // Method to stop ALL SFX (looped and non-looped)
     public void StopAllSFX()
     {
+#if UNITY_6000_4_OR_NEWER
         AudioSourceType[] allAudioTypes = FindObjectsByType<AudioSourceType>();
+#else
+        AudioSourceType[] allAudioTypes = FindObjectsByType<AudioSourceType>(FindObjectsSortMode.None);
+#endif
         int stoppedCount = 0;
     
         foreach (var audioType in allAudioTypes)
@@ -887,7 +895,11 @@ public class AudioManager : MonoBehaviour
     // Method to pause/resume all SFX
     public void PauseAllSFX(bool pause)
     {
+#if UNITY_6000_4_OR_NEWER
         AudioSourceType[] allAudioTypes = FindObjectsByType<AudioSourceType>();
+#else
+        AudioSourceType[] allAudioTypes = FindObjectsByType<AudioSourceType>(FindObjectsSortMode.None);
+#endif
         int affectedCount = 0;
     
         foreach (var audioType in allAudioTypes)
@@ -940,7 +952,11 @@ public class AudioManager : MonoBehaviour
     // Get count of active SFX
     public int GetActiveSFXCount()
     {
+#if UNITY_6000_4_OR_NEWER
         AudioSourceType[] allAudioTypes = FindObjectsByType<AudioSourceType>();
+#else
+        AudioSourceType[] allAudioTypes = FindObjectsByType<AudioSourceType>(FindObjectsSortMode.None);
+#endif
         int count = 0;
         
         foreach (var audioType in allAudioTypes)
@@ -961,7 +977,11 @@ public class AudioManager : MonoBehaviour
     // Get all active SFX names (for debugging)
     public string[] GetActiveSFXNames()
     {
+#if UNITY_6000_4_OR_NEWER
         AudioSourceType[] allAudioTypes = FindObjectsByType<AudioSourceType>();
+#else
+        AudioSourceType[] allAudioTypes = FindObjectsByType<AudioSourceType>(FindObjectsSortMode.None);
+#endif
         var activeSFXNames = new System.Collections.Generic.List<string>();
         
         foreach (var audioType in allAudioTypes)

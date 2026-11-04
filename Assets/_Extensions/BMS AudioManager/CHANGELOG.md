@@ -11,6 +11,9 @@ Readiness fixes for dropping the package into new projects. No API changes.
 ### Fixed
 - **Projects without `com.unity.splines` no longer fail to compile.** The spline scripts are in their own
   assembly (`BMS.AudioManager.Splines`) that only builds when the Splines package is installed.
+- **Compiles on Unity 6.3.** `FindObjectsByType<T>()` with no arguments only exists from Unity 6.4, so on 6.3
+  the spline followers and `AudioManager` failed with CS1501. Older versions now pass
+  `FindObjectsSortMode.None`.
 - **Spline followers no longer go the long way round closed splines.** When the target crossed the first
   knot (where position wraps from 1 back to 0) the follower travelled the whole loop the wrong way. Both
   followers now always take the shortest route, and stay on their current part of the spline when two parts
@@ -45,6 +48,11 @@ Readiness fixes for dropping the package into new projects. No API changes.
 - `SplineFollower`: removed `directionBias` (part of the old workaround) and `exitTransitionSpeedMultiplier`
   (replaced by the rejoin settings); `equidistantThreshold` now sets how much closer another part of the
   spline must be before the follower switches to it.
+- **`SimplifiedSplineFollower` is merged into `SplineFollower`**, so the prefab and the demo scenes use the same
+  component. `SplineFollower` now uses `SplineUtilities` and `SplineSleepManager` (sleep settings live under
+  **Sleep Manager**), keeps its inside-closed-spline modes and entering transition, and has the extra gizmo
+  toggles. **Migration:** any `SimplifiedSplineFollower` in your own scenes becomes a missing script - add
+  `SplineFollower` in its place.
 
 ## [3.1.0] - 2026-06-17
 

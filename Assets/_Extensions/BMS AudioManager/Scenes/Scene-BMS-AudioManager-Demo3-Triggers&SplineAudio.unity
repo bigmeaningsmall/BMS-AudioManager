@@ -1097,19 +1097,25 @@ MonoBehaviour:
   m_GameObject: {fileID: 1308476517}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f5a4cf4aedf24044d99decc3ac7f0f0d, type: 3}
+  m_Script: {fileID: 11500000, guid: 3558409d8e8820847a3521dd7a418cce, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  directFollowInsideClosedSpline: 0
+  onlyTrackInsideClosedSpline: 0
   proximityThreshold: 10
   movementSpeed: 5
   smoothing: 0.7
-  directFollowInsideClosedSpline: 0
-  onlyTrackInsideClosedSpline: 0
+  equidistantThreshold: 0.05
+  insidePositionMode: 0
+  transitionSmoothing: 0.7
+  transitionTime: 0.5
+  rejoinMaxSpeed: 3
+  rejoinSmoothTime: 0.5
   positionOffset: {x: 0, y: 0, z: 0}
   offsetTransitionSpeed: 3
   targetUpdatesPerSecond: 0
   followObject: {fileID: 0}
-  targetTransform: {fileID: 0}
+  targetTransform: {fileID: 2146425261}
   sleepManager:
     sleepThreshold: 30
     sleepCheckInterval: 0.5
@@ -1135,19 +1141,25 @@ MonoBehaviour:
   m_GameObject: {fileID: 1344029823}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f5a4cf4aedf24044d99decc3ac7f0f0d, type: 3}
+  m_Script: {fileID: 11500000, guid: 3558409d8e8820847a3521dd7a418cce, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  directFollowInsideClosedSpline: 0
+  onlyTrackInsideClosedSpline: 0
   proximityThreshold: 10
   movementSpeed: 5
   smoothing: 0.7
-  directFollowInsideClosedSpline: 0
-  onlyTrackInsideClosedSpline: 0
+  equidistantThreshold: 0.05
+  insidePositionMode: 0
+  transitionSmoothing: 0.7
+  transitionTime: 0.5
+  rejoinMaxSpeed: 3
+  rejoinSmoothTime: 0.5
   positionOffset: {x: 0, y: 0, z: 0}
   offsetTransitionSpeed: 3
   targetUpdatesPerSecond: 0
   followObject: {fileID: 0}
-  targetTransform: {fileID: 0}
+  targetTransform: {fileID: 2146425261}
   sleepManager:
     sleepThreshold: 30
     sleepCheckInterval: 0.5

@@ -1357,7 +1357,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1308476517}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f5a4cf4aedf24044d99decc3ac7f0f0d, type: 3}
+  m_Script: {fileID: 11500000, guid: 3558409d8e8820847a3521dd7a418cce, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   proximityThreshold: 10
@@ -1401,7 +1401,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1344029823}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f5a4cf4aedf24044d99decc3ac7f0f0d, type: 3}
+  m_Script: {fileID: 11500000, guid: 3558409d8e8820847a3521dd7a418cce, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
   proximityThreshold: 10

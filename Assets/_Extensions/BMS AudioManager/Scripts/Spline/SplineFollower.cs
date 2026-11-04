@@ -1,26 +1,27 @@
 using UnityEngine;
 using UnityEngine.Splines;
-using Unity.Mathematics;
 
 [RequireComponent(typeof(SplineContainer))]
 public class SplineFollower : MonoBehaviour
 {
-    
     [Header("Closed Spline Behavior")]
     [Tooltip("When enabled, target will be directly followed inside closed splines without tracking the spline")]
     public bool directFollowInsideClosedSpline = false;
 
     [Tooltip("When enabled, follower will not track the target outside of closed splines")]
     public bool onlyTrackInsideClosedSpline = false;
-    
-    
-    [Header("Tracking Settings")] [Tooltip("Maximum distance at which the follower will track along the spline")] [Range(1f, 50f)]
+
+    [Header("Tracking Settings")]
+    [Tooltip("Maximum distance at which the follower will track along the spline")]
+    [Range(1f, 50f)]
     public float proximityThreshold = 10f;
 
-    [Tooltip("How quickly the follower object moves along the spline")] [Range(0.1f, 10f)]
+    [Tooltip("How quickly the follower object moves along the spline")]
+    [Range(0.1f, 10f)]
     public float movementSpeed = 5f;
 
-    [Tooltip("Smoothing factor for follower movement (higher = smoother but less responsive)")] [Range(0f, 0.95f)]
+    [Tooltip("Smoothing factor for follower movement (higher = smoother but less responsive)")]
+    [Range(0f, 0.95f)]
     public float smoothing = 0.7f;
 
     [Header("Branch Stickiness")]
@@ -29,32 +30,16 @@ public class SplineFollower : MonoBehaviour
     [Range(0.01f, 0.5f)]
     public float equidistantThreshold = 0.05f;
 
-    [Header("Position Offset Settings")] [Tooltip("Offset from the position (local to direction)")]
-    public Vector3 positionOffset = Vector3.zero;
-
-    [Tooltip("How quickly the offset transitions when changed (higher = faster)")] [Range(0.1f, 10f)]
-    public float offsetTransitionSpeed = 3.0f;
-
-    [Header("Optimisation")]
-    [Tooltip("Distance beyond which the follower will enter sleep mode (should be greater than proximityThreshold)")]
-    [Range(10f, 200f)]
-    public float sleepThreshold = 30f;
-    [Tooltip("How often to check if we should wake up when sleeping (in seconds)")] [Range(0.1f, 5f)]
-    public float sleepCheckInterval = 0.5f;
-    
-    [Tooltip("Target updates per second (0 = every frame)")]
-    [Range(0, 60)]
-    public float targetUpdatesPerSecond = 0f;
-    private float accumulatedTime = 0f;
-    private float updateInterval = 0f;
-    
-    [Header("Closed Spline Settings")] [Tooltip("When inside a closed spline, use this mode for positioning")]
+    [Header("Inside a Closed Spline")]
+    [Tooltip("Where the follower sits while the target is inside a closed spline (ignored when Direct Follow is on)")]
     public ClosedSplinePositionMode insidePositionMode = ClosedSplinePositionMode.RelativeToTarget;
 
-    [Tooltip("Smoothing factor for transitions between states")] [Range(0f, 0.95f)]
+    [Tooltip("Smoothing factor while inside a closed spline (higher = smoother but less responsive)")]
+    [Range(0f, 0.95f)]
     public float transitionSmoothing = 0.7f;
 
-    [Tooltip("Time (seconds) to move from the spline into the closed area when the target enters it")] [Range(0.1f, 3.0f)]
+    [Tooltip("Time (seconds) to move from the spline into the closed area when the target enters it")]
+    [Range(0.1f, 3.0f)]
     public float transitionTime = 0.5f;
 
     [Header("Rejoining the Spline (after leaving a closed spline)")]
@@ -67,858 +52,764 @@ public class SplineFollower : MonoBehaviour
     [Range(0.05f, 2f)]
     public float rejoinSmoothTime = 0.5f;
 
-    [Header("References")] [Tooltip("The child GameObject that will follow the spline (optional, will be created if not set)")]
+    [Header("Position Offset")]
+    [Tooltip("Offset from the spline position (local to spline direction)")]
+    public Vector3 positionOffset = Vector3.zero;
+
+    [Tooltip("How quickly the offset transitions when changed")]
+    [Range(0.1f, 10f)]
+    public float offsetTransitionSpeed = 3.0f;
+
+    [Header("Performance")]
+    [Tooltip("Target updates per second (0 = every frame)")]
+    [Range(0, 60)]
+    public float targetUpdatesPerSecond = 0f;
+
+    [Header("References")]
+    [Tooltip("The child GameObject that will follow the spline (optional, will be created if not set)")]
     public GameObject followObject;
 
     [Tooltip("Target transform to follow (optional, will use AudioListener or Camera if not set)")]
     public Transform targetTransform;
 
-    [Header("Debug")] public bool showDebugVisuals = true;
+    [Header("Sleep Manager")]
+    public SplineSleepManager sleepManager = new SplineSleepManager();
+
+    [Header("Debug")]
+    public bool showDebugVisuals = true;
+    public bool showSamplePoints = false;
+    public bool showProximityThreshold = true;
+    public bool showSleepBounds = false;
+    public bool showClosedSplineArea = true;
     public Color debugColor = Color.green;
 
-    [Tooltip("Show sample points along the spline for visualization")]
-    public bool showSamplePoints = false;
-
-    [Tooltip("Number of sample points to check when finding proximity to spline")] [Range(10, 100)]
+    [Tooltip("Number of sample points used for distance checks and shown along the spline")]
+    [Range(10, 100)]
     public int splineSampleCount = 20;
 
-    // Enum to define positioning modes
-    public enum ClosedSplinePositionMode{
-        RelativeToTarget,
-        FixedOffset
+    public enum ClosedSplinePositionMode
+    {
+        RelativeToTarget, // near the target, plus the offset
+        FixedOffset       // at the spline's origin, plus the offset
     }
 
-    // Private references
+    // Core state
+    public enum FollowState
+    {
+        Normal,           // Following spline normally
+        InsideClosed,     // Inside a closed spline
+        OutOfRange        // Too far from spline
+    }
+
     private SplineContainer splineContainer;
-    private Component targetComponent; // Can be AudioSource or any other component
-    private Transform trackingTarget; // Reference to the target we're following
-    private float currentSplinePosition = 0f; // 0-1 normalized position along spline
+    private Transform trackingTarget;
     private bool isInitialized = false;
-    private float closestDistanceToSpline = float.MaxValue;
-    private Vector3 closestPointOnSpline = Vector3.zero;
 
-    // Sleep mode variables
-    private bool isSleeping = false;
-    private float nextSleepCheckTime = 0f;
+    private FollowState currentState = FollowState.Normal;
+    private float currentSplinePosition = 0f;
+    private bool hasTrackedPosition = false; // first placement snaps, later moves are smoothed
+    private float currentDirection = 1f;     // last movement direction along the spline - debug arrow only
+    private float distanceToSpline = float.MaxValue;
 
-    // State tracking and transitions
-    private enum PositionState{
-        Normal,
-        InsideClosed,
-        Transitioning
-    }
+    // Entering the inside of a closed spline: a timed ease from where the follower was to the inside position
+    private bool entering = false;
+    private float enterProgress = 0f;
+    private Vector3 enterStartPosition;
 
-    
-    private PositionState currentState = PositionState.Normal;
-    private Vector3 currentOffset = Vector3.zero;
-    private Vector3 targetOffset = Vector3.zero;
-    private Vector3 transitionStartPosition = Vector3.zero;
-    private Vector3 transitionTargetPosition = Vector3.zero;
-    private float transitionProgress = 0f;
-    private PositionState transitionTargetState = PositionState.Normal;
-
-    // False until the follower has been placed on the spline once (first placement snaps, later moves are smoothed)
-    private bool hasTrackedPosition = false;
-    private float currentDirection = 1f; // last movement direction along the spline (1 = forward, -1 = backward) - debug arrow only
-
-    // Leaving the inside of a closed spline: the follower eases from where it was onto the spline at the exit
-    // point. The remaining gap is held as an offset from the (moving) spline point and smoothed to zero, so
-    // the closing speed is capped by rejoinMaxSpeed no matter how fast the target walks on.
+    // Leaving the inside of a closed spline: the follower eases from where it was (near the target) onto
+    // the spline at the exit point. The remaining gap is held as an offset from the (moving) spline point
+    // and smoothed to zero, so the closing speed is capped no matter how fast the target walks on.
     private bool rejoining = false;
     private bool rejoinStarting = false;
     private Vector3 rejoinOffset;
     private Vector3 rejoinVelocity;
+    private Vector3 currentOffset = Vector3.zero;
 
-    private void Awake(){
-        // Get the SplineContainer component
+    // Update timing
+    private float accumulatedTime = 0f;
+    private float updateInterval = 0f;
+
+    private int ClosestPointSamples => Mathf.Max(50, splineSampleCount * 2);
+
+    #region Initialization
+
+    private void Awake()
+    {
         splineContainer = GetComponent<SplineContainer>();
-
-        // Initialize follower object
         InitializeFollowObject();
-
-        // Initialize variables but don't try to find targets yet
-        currentOffset = positionOffset;
-        targetOffset = positionOffset;
-
-        // Find target if explicitly set
-        if (targetTransform != null){
-            trackingTarget = targetTransform;
-            isInitialized = true;
-        }
-        else{
-            // We'll attempt to find a target in Start(), or user can call Initialize() manually
-            isInitialized = false;
-        }
-        
-        // Calculate update interval
+        InitializeTarget();
+        sleepManager.Initialize(splineContainer);
         UpdateTimingSettings();
     }
 
-    private void Start(){
-        // Try to find default targets if not already initialized
-        if (!isInitialized){
+    private void Start()
+    {
+        if (!isInitialized)
+        {
             FindDefaultTarget();
         }
     }
 
-    public void UpdateTimingSettings()
+    private void InitializeFollowObject()
     {
-        // Convert FPS to time interval (0 means update every frame)
-        updateInterval = (targetUpdatesPerSecond > 0) ? 1f / targetUpdatesPerSecond : 0f;
-        accumulatedTime = 0f; // Reset accumulated time when interval changes
-    }
-    
-    /// <summary>
-    /// Manually initialize the SplineFollower with a specific target
-    /// </summary>
-    /// <param name="target">The transform to follow</param>
-    public void Initialize(Transform target){
-        if (target == null){
-            Debug.LogWarning("SplineFollower: Cannot initialize with null target");
-            return;
-        }
-
-        trackingTarget = target;
-        targetTransform = target; // Keep the public reference in sync
-
-        if (followObject == null){
-            InitializeFollowObject();
-        }
-
-        isInitialized = true;
-    }
-
-    /// <summary>
-    /// Initializes the follow object
-    /// </summary>
-    private void InitializeFollowObject(){
-        if (followObject == null){
-            // Check if we have an audio source to follow
+        if (followObject == null)
+        {
+            // Try to find existing audio source first
             AudioSource[] childAudioSources = GetComponentsInChildren<AudioSource>();
-            if (childAudioSources.Length > 0){
-                targetComponent = childAudioSources[0];
-                followObject = targetComponent.gameObject;
+            if (childAudioSources.Length > 0)
+            {
+                followObject = childAudioSources[0].gameObject;
             }
-            else{
-                // Create a child GameObject as follower
+            else
+            {
+                // Create new follower object
                 followObject = new GameObject("Spline Follower Object");
                 followObject.transform.parent = transform;
                 followObject.transform.localPosition = Vector3.zero;
-
-                // We don't necessarily need a component, but we'll add a basic one for reference
-                targetComponent = followObject.AddComponent<MeshFilter>();
-                Debug.Log("Created new follower object as child of spline.");
-            }
-        }
-        else{
-            // Use the provided follow object
-            // Try to get a component we can reference
-            Component[] components = followObject.GetComponents<Component>();
-            if (components.Length > 1) // First component is always Transform
-            {
-                // Get the first non-Transform component
-                for (int i = 0; i < components.Length; i++){
-                    if (!(components[i] is Transform)){
-                        targetComponent = components[i];
-                        break;
-                    }
-                }
             }
         }
     }
 
-    /// <summary>
-    /// Attempts to find a suitable default target in the scene
-    /// </summary>
-    private void FindDefaultTarget(){
-        // If target is already explicitly set, use that
-        if (targetTransform != null){
+    private void InitializeTarget()
+    {
+        currentOffset = positionOffset;
+
+        if (targetTransform != null)
+        {
+            trackingTarget = targetTransform;
+            isInitialized = true;
+        }
+        else
+        {
+            isInitialized = false;
+        }
+    }
+
+    private void FindDefaultTarget()
+    {
+        if (targetTransform != null)
+        {
             trackingTarget = targetTransform;
             isInitialized = true;
             return;
         }
 
-        // Otherwise, try to find a suitable default target
-
-        // First try to find an AudioListener
+        // Try AudioListener first
         AudioListener listener = FindAnyObjectByType<AudioListener>();
-        if (listener != null){
+        if (listener != null)
+        {
             trackingTarget = listener.transform;
             isInitialized = true;
             return;
         }
 
-        // If no AudioListener, try the main camera
+        // Try main camera
         Camera mainCamera = Camera.main;
-        if (mainCamera != null){
+        if (mainCamera != null)
+        {
             trackingTarget = mainCamera.transform;
             isInitialized = true;
             return;
         }
 
-        // If still no target, try any camera
+        // Try any camera
+#if UNITY_6000_4_OR_NEWER
         Camera[] cameras = FindObjectsByType<Camera>();
-        if (cameras.Length > 0){
+#else
+        Camera[] cameras = FindObjectsByType<Camera>(FindObjectsSortMode.None);
+#endif
+        if (cameras.Length > 0)
+        {
             trackingTarget = cameras[0].transform;
             isInitialized = true;
             return;
         }
 
-        // No suitable target found
-        Debug.LogWarning("SplineFollower: No suitable target found. Please set the targetTransform manually or call Initialize().");
-        isInitialized = false;
+        Debug.LogWarning("SplineFollower: No suitable target found. Please set targetTransform manually or call Initialize().");
     }
 
+    #endregion
+
+    #region Public API
+
     /// <summary>
-    /// Manually restart the follower by finding a new closest point on the spline
-    /// Useful after teleporting the target or otherwise making large position changes
+    /// Manually initialize the SplineFollower with a specific target
     /// </summary>
-    public void RestartFollowing(){
-        if (!isInitialized || trackingTarget == null) return;
-
-        // Find the closest point on the spline to the target
-        float closestT = FindRawClosestPointOnSpline(trackingTarget.position);
-
-        // Immediately position the follower without smoothing
-        currentSplinePosition = closestT;
-        rejoining = false;
-        hasTrackedPosition = true;
-
-        // Position the follow object at the closest point
-        Vector3 splinePosition = EvaluateSplinePosition(currentSplinePosition);
-
-        // Apply offset if needed
-        if (currentOffset != Vector3.zero){
-            followObject.transform.position = ApplyOffsetToSplinePosition(splinePosition, currentSplinePosition);
+    public void Initialize(Transform target)
+    {
+        if (target == null)
+        {
+            Debug.LogWarning("SplineFollower: Cannot initialize with null target");
+            return;
         }
-        else{
-            followObject.transform.position = splinePosition;
-        }
+
+        trackingTarget = target;
+        targetTransform = target;
+        isInitialized = true;
+
+        RestartFollowing();
     }
 
     /// <summary>
     /// Set a new target for the follower to track
     /// </summary>
-    /// <param name="newTarget">The new transform to follow</param>
-    public void SetTarget(Transform newTarget){
-        if (newTarget == null){
+    public void SetTarget(Transform newTarget)
+    {
+        if (newTarget == null)
+        {
             Debug.LogWarning("SplineFollower: Cannot set null target");
             return;
         }
 
         trackingTarget = newTarget;
-        targetTransform = newTarget; // Keep the public reference in sync
+        targetTransform = newTarget;
 
-        // If we weren't initialized before, we are now
-        if (!isInitialized){
+        if (!isInitialized)
+        {
             isInitialized = true;
-            RestartFollowing(); // Position at closest point immediately
+            RestartFollowing();
         }
     }
 
-private void LateUpdate()
-{
-    // Skip if not initialized
-    if (!isInitialized || trackingTarget == null) return;
-
-    // FPS-based interval (0 = run every frame)
-    if (targetUpdatesPerSecond > 0)
+    /// <summary>
+    /// Snap the follower to the closest point on the spline. Useful after teleporting the target.
+    /// </summary>
+    public void RestartFollowing()
     {
-        accumulatedTime += Time.deltaTime;
-        if (accumulatedTime < updateInterval) return;
-        
-        // Use multiple of interval to avoid gradual drift
-        accumulatedTime -= updateInterval;
-        
-        // If frame rate dropped dramatically, prevent multiple catch-up updates
-        if (accumulatedTime >= updateInterval)
-            accumulatedTime = 0f;
-    }
-    
-    if (!isInitialized || trackingTarget == null)
-    {
-        // Try to find a target if we don't have one yet
-        FindDefaultTarget();
         if (!isInitialized || trackingTarget == null) return;
+
+        // Find closest point and position follower there immediately
+        float closestT = SplineUtilities.FindClosestPoint(splineContainer, trackingTarget.position, ClosestPointSamples);
+        currentSplinePosition = closestT;
+        hasTrackedPosition = true;
+        rejoining = false;
+        entering = false;
+
+        Vector3 splinePosition = splineContainer.EvaluatePosition(currentSplinePosition);
+        Vector3 finalPosition = SplineUtilities.ApplyOffsetToSplinePosition(
+            splineContainer, splinePosition, currentSplinePosition, currentOffset);
+
+        followObject.transform.position = finalPosition;
     }
 
-    // Get spline closed state
-    bool isSplineClosed = splineContainer != null && splineContainer.Spline != null && splineContainer.Spline.Closed;
-
-    // Handle sleep mode
-    if (HandleSleepMode()) return;
-
-    // For closed splines, check if target is inside or outside
-    if (isSplineClosed)
+    public void UpdateTimingSettings()
     {
-        bool isInside = IsPointInsideClosedSpline(trackingTarget.position);
-
-        // Skip outside tracking if configured to only track inside
-        if (!isInside && onlyTrackInsideClosedSpline)
-        {
-            // Optionally: You could make the follower invisible or disable it here
-            return;
-        }
-
-        // Handle state transitions. Compare against where we're HEADING, not just the current state:
-        // during a transition currentState is Transitioning, so checking it alone restarted the
-        // "entering" transition every frame while inside, and delayed the exit until it finished.
-        if (isInside && !IsHeadingInside())
-        {
-            // Entering the closed spline
-            StartTransition(PositionState.InsideClosed);
-        }
-        else if (!isInside && IsHeadingInside())
-        {
-            // Exiting the closed spline - re-seeds the spline position at the exit point
-            StartTransition(PositionState.Normal);
-        }
-    }
-    else if (IsHeadingInside())
-    {
-        // If the spline is no longer closed but we're in (or heading to) the insideClosed state
-        StartTransition(PositionState.Normal);
+        updateInterval = (targetUpdatesPerSecond > 0) ? 1f / targetUpdatesPerSecond : 0f;
+        accumulatedTime = 0f;
     }
 
-    // Update position based on current state
-    switch (currentState)
-    {
-        case PositionState.Normal:
-            UpdateNormalPosition();
-            break;
+    #endregion
 
-        case PositionState.InsideClosed:
-            if (directFollowInsideClosedSpline)
+    #region Main Update Loop
+
+    private void LateUpdate()
+    {
+        if (!isInitialized || trackingTarget == null) return;
+
+        // Handle update timing
+        if (targetUpdatesPerSecond > 0)
+        {
+            accumulatedTime += Time.deltaTime;
+            if (accumulatedTime < updateInterval) return;
+
+            // Use multiple of interval to avoid gradual drift
+            accumulatedTime -= updateInterval;
+
+            // If frame rate dropped dramatically, prevent multiple catch-up updates
+            if (accumulatedTime >= updateInterval)
+                accumulatedTime = 0f;
+        }
+
+        // Check sleep mode first
+        if (sleepManager.HandleSleepMode(trackingTarget)) return;
+
+        // Update state and position
+        UpdateFollowState();
+        UpdatePosition();
+    }
+
+    private void UpdateFollowState()
+    {
+        FollowState previousState = currentState;
+        bool isSplineClosed = splineContainer.Spline != null && splineContainer.Spline.Closed;
+        bool isInside = isSplineClosed &&
+                        SplineUtilities.IsPointInsideClosedSpline(splineContainer, trackingTarget.position, ClosestPointSamples);
+
+        if (isInside)
+        {
+            currentState = FollowState.InsideClosed;
+        }
+        else if (isSplineClosed && onlyTrackInsideClosedSpline)
+        {
+            currentState = FollowState.OutOfRange;
+        }
+        else
+        {
+            distanceToSpline = SplineUtilities.GetDistanceToSpline(splineContainer, trackingTarget.position, splineSampleCount);
+            currentState = distanceToSpline <= proximityThreshold ? FollowState.Normal : FollowState.OutOfRange;
+        }
+
+        if (currentState == FollowState.InsideClosed && previousState != FollowState.InsideClosed)
+            OnEnteredClosedArea();
+        else if (previousState == FollowState.InsideClosed && currentState != FollowState.InsideClosed)
+            OnExitedClosedArea();
+    }
+
+    /// <summary>
+    /// The target just entered the inside of a closed spline. Ease from the follower's current position to the
+    /// inside position over transitionTime rather than jumping there.
+    /// </summary>
+    private void OnEnteredClosedArea()
+    {
+        rejoining = false;
+        entering = true;
+        enterProgress = 0f;
+        enterStartPosition = followObject.transform.position;
+    }
+
+    /// <summary>
+    /// The target just left the inside of a closed spline. While inside, the follower tracked the target in
+    /// world space and its spline position went stale (it still held the spot where the target entered).
+    /// Re-seed it at the exit point and glide onto the spline from the follower's current position -
+    /// otherwise it snaps back to the entry point and travels round the loop to the target.
+    /// </summary>
+    private void OnExitedClosedArea()
+    {
+        currentSplinePosition = SplineUtilities.FindClosestPointNear(splineContainer, trackingTarget.position,
+            currentSplinePosition, ClosestPointSamples, equidistantThreshold);
+        hasTrackedPosition = true;
+        entering = false;
+
+        rejoining = true;
+        rejoinStarting = true;   // the gap is measured on the next position update
+        rejoinVelocity = Vector3.zero;
+    }
+
+    private void UpdatePosition()
+    {
+        // Update offset
+        UpdateOffset();
+
+        switch (currentState)
+        {
+            case FollowState.Normal:
+                UpdateNormalPosition();
+                break;
+
+            case FollowState.InsideClosed:
+                UpdateInsideClosedPosition();
+                break;
+
+            case FollowState.OutOfRange:
+                // Follower stays where it is
+                break;
+        }
+    }
+
+    private void UpdateNormalPosition()
+    {
+        // Find closest point on spline (sticking to the current part when another is about equally close)
+        float targetT = SplineUtilities.FindClosestPointNear(splineContainer, trackingTarget.position,
+            currentSplinePosition, ClosestPointSamples, equidistantThreshold);
+
+        if (!hasTrackedPosition)
+        {
+            // First placement: snap to the closest point rather than gliding in from the spline's start
+            currentSplinePosition = targetT;
+            hasTrackedPosition = true;
+        }
+        else
+        {
+            // Smooth movement along spline - always the shortest way round. A plain Lerp on t went the long
+            // way whenever the target crossed a closed spline's first knot (where t wraps from 1 back to 0).
+            bool closed = splineContainer.Spline.Closed;
+            float delta = SplineUtilities.ShortestDelta(currentSplinePosition, targetT, closed);
+            if (Mathf.Abs(delta) > 0.0001f) currentDirection = Mathf.Sign(delta);
+            currentSplinePosition = SplineUtilities.StepTowards(currentSplinePosition, targetT,
+                Time.deltaTime * movementSpeed * (1 - smoothing), closed);
+        }
+
+        // Position the follower
+        Vector3 splinePosition = splineContainer.EvaluatePosition(currentSplinePosition);
+        Vector3 finalPosition = SplineUtilities.ApplyOffsetToSplinePosition(
+            splineContainer, splinePosition, currentSplinePosition, currentOffset);
+
+        // Just left the inside of a closed spline - ease onto the spline at a capped speed rather than snapping
+        if (rejoining)
+        {
+            if (rejoinStarting)
             {
-                // Directly follow the target when inside closed spline
-                UpdateDirectFollowPosition();
+                rejoinOffset = followObject.transform.position - finalPosition;
+                rejoinStarting = false;
+            }
+
+            rejoinOffset = Vector3.SmoothDamp(rejoinOffset, Vector3.zero, ref rejoinVelocity,
+                rejoinSmoothTime, rejoinMaxSpeed, Time.deltaTime);
+
+            if (rejoinOffset.sqrMagnitude < 0.0004f) // within 2 cm - hand over to normal following
+                rejoining = false;
+            else
+                finalPosition += rejoinOffset;
+        }
+
+        followObject.transform.position = finalPosition;
+    }
+
+    private void UpdateInsideClosedPosition()
+    {
+        // Direct follow tracks the target; otherwise use the configured inside position mode
+        Vector3 targetPosition = directFollowInsideClosedSpline
+            ? trackingTarget.position + currentOffset
+            : GetInsideClosedPosition();
+
+        // Just entered - timed ease toward the inside position (it may follow the target)
+        if (entering)
+        {
+            enterProgress += Time.deltaTime / transitionTime;
+
+            if (enterProgress >= 1f)
+            {
+                entering = false;
+                followObject.transform.position = targetPosition;
             }
             else
             {
-                // Use original inside closed spline behavior
-                UpdateInsideClosedPosition();
+                // Ease out quad for a smoother finish
+                float t = 1f - Mathf.Pow(1f - enterProgress, 2f);
+                followObject.transform.position = Vector3.Lerp(enterStartPosition, targetPosition, t);
             }
-            break;
-
-        case PositionState.Transitioning:
-            UpdateTransitionPosition();
-            break;
-    }
-}
-
-// True when the follower is inside a closed spline, or transitioning toward it
-private bool IsHeadingInside()
-{
-    return currentState == PositionState.InsideClosed ||
-           (currentState == PositionState.Transitioning && transitionTargetState == PositionState.InsideClosed);
-}
-
-// New method to directly follow the target
-private void UpdateDirectFollowPosition()
-{
-    // Simply follow the target directly with the offset applied
-    Vector3 targetPosition = trackingTarget.position + currentOffset;
-    
-    // Apply smoothing if desired
-    followObject.transform.position = Vector3.Lerp(
-        followObject.transform.position,
-        targetPosition,
-        Time.deltaTime * movementSpeed * (1 - smoothing));
-}
-
-    private bool HandleSleepMode(){
-        if (isSleeping){
-            // Only check for wake-up periodically to save performance
-            if (Time.time < nextSleepCheckTime) return true;
-
-            // Get approximate spline bounds for fast rejection
-            Bounds splineBounds = GetApproximateSplineBounds();
-            splineBounds.Expand(sleepThreshold); // Expand by sleep threshold
-
-            // Quick check if target is far outside the expanded bounds
-            if (!splineBounds.Contains(trackingTarget.position)){
-                // Still too far away, schedule next check
-                nextSleepCheckTime = Time.time + sleepCheckInterval;
-                return true;
-            }
-
-            // More detailed check - find actual distance to spline
-            float distance = GetDistanceToSpline(trackingTarget.position);
-
-            if (distance > sleepThreshold){
-                // Still too far, stay asleep
-                nextSleepCheckTime = Time.time + sleepCheckInterval;
-                return true;
-            }
-            else{
-                // Wake up - we're close enough to the spline now
-                isSleeping = false;
-            }
-        }
-        else{
-            // Check if we should enter sleep mode
-            float distanceToSpline = GetDistanceToSpline(trackingTarget.position);
-            if (distanceToSpline > sleepThreshold){
-                isSleeping = true;
-                nextSleepCheckTime = Time.time + sleepCheckInterval;
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private void StartTransition(PositionState targetState){
-        if (targetState == PositionState.Normal){
-            // Leaving the closed area: go straight back to normal spline following, re-seeded at the exit
-            // point (the spline position went stale while inside). The gap between the follower and the
-            // spline is closed by the speed-capped rejoin in UpdateNormalPosition - a timed transition
-            // here rushed the sound across that gap and caused a loudness bump.
-            currentSplinePosition = SplineUtilities.FindClosestPointNear(splineContainer, trackingTarget.position,
-                currentSplinePosition, Mathf.Max(50, splineSampleCount * 2), equidistantThreshold);
-            hasTrackedPosition = true;
-            currentState = PositionState.Normal;
-
-            rejoining = true;
-            rejoinStarting = true;   // the gap is measured on the next position update
-            rejoinVelocity = Vector3.zero;
             return;
         }
 
-        // Entering the closed area: timed transition from the spline toward the inside position
-        transitionStartPosition = followObject.transform.position;
-        transitionProgress = 0f;
-        currentState = PositionState.Transitioning;
-        transitionTargetState = targetState;
-        transitionTargetPosition = GetInsideClosedPosition();
-    }
-
-    private void UpdateTransitionPosition(){
-        // Transitions only run when entering the closed area (leaving uses the rejoin in UpdateNormalPosition)
-        transitionProgress += Time.deltaTime / transitionTime;
-
-        if (transitionProgress >= 1.0f){
-            // Transition complete
-            currentState = transitionTargetState;
-            followObject.transform.position = transitionTargetPosition;
-        }
-        else{
-            // Custom smooth transition - Ease out quad for smoother finish
-            float t = 1.0f - Mathf.Pow(1.0f - transitionProgress, 2.0f);
-            followObject.transform.position = Vector3.Lerp(
-                transitionStartPosition,
-                transitionTargetPosition,
-                t);
-
-            // Keep aiming at the inside position (it may follow the target)
-            transitionTargetPosition = GetInsideClosedPosition();
-        }
-    }
-
-    private Vector3 GetInsideClosedPosition(){
-        if (insidePositionMode == ClosedSplinePositionMode.RelativeToTarget){
-            // Position relative to target with offset
-            return trackingTarget.position + currentOffset;
-        }
-        else{
-            // Use fixed offset from spline center point
-            return splineContainer.transform.position + currentOffset;
-        }
-    }
-
-    private void UpdateInsideClosedPosition(){
-        // When inside closed spline - position near target or fixed position
-        Vector3 targetPosition = GetInsideClosedPosition();
-
-        // Smooth the movement
+        float followSmoothing = directFollowInsideClosedSpline ? smoothing : transitionSmoothing;
         followObject.transform.position = Vector3.Lerp(
             followObject.transform.position,
             targetPosition,
-            Time.deltaTime * movementSpeed * (1 - transitionSmoothing));
+            Time.deltaTime * movementSpeed * (1 - followSmoothing));
     }
 
-    private void UpdateNormalPosition(){
-        // Check if target is close enough to the spline
-        bool inProximity = closestDistanceToSpline <= proximityThreshold;
-
-        // Only update position along spline if the target is in proximity
-        if (inProximity){
-            // Find the closest point on the spline to the target (sticking to the current part of the
-            // spline when another part is about equally close)
-            float closestT = SplineUtilities.FindClosestPointNear(splineContainer, trackingTarget.position,
-                currentSplinePosition, Mathf.Max(50, splineSampleCount * 2), equidistantThreshold);
-
-            if (!hasTrackedPosition)
-            {
-                // First placement: snap to the closest point rather than gliding in from the spline's start
-                currentSplinePosition = closestT;
-                hasTrackedPosition = true;
-            }
-            else
-            {
-                // Smooth the movement along the spline - always the shortest way round. A plain Lerp on t
-                // went the long way whenever the target crossed a closed spline's first knot (where t wraps 1 -> 0).
-                bool closed = splineContainer.Spline.Closed;
-                float delta = SplineUtilities.ShortestDelta(currentSplinePosition, closestT, closed);
-                if (Mathf.Abs(delta) > 0.0001f) currentDirection = Mathf.Sign(delta);
-                currentSplinePosition = SplineUtilities.StepTowards(currentSplinePosition, closestT,
-                    Time.deltaTime * movementSpeed * (1 - smoothing), closed);
-            }
-
-            // Position the follow object along the spline
-            Vector3 splinePosition = EvaluateSplinePosition(currentSplinePosition);
-
-            // Check if offset has changed and update target
-            if (targetOffset != positionOffset){
-                targetOffset = positionOffset;
-            }
-
-            // Smoothly transition the current offset towards target
-            currentOffset = Vector3.Lerp(currentOffset, targetOffset,
-                Time.deltaTime * offsetTransitionSpeed);
-
-            // Apply offset if needed
-            Vector3 finalPosition = currentOffset != Vector3.zero
-                ? ApplyOffsetToSplinePosition(splinePosition, currentSplinePosition)
-                : splinePosition;
-
-            // Just left the inside of a closed spline - ease onto the spline at a capped speed rather than snapping
-            if (rejoining){
-                if (rejoinStarting){
-                    rejoinOffset = followObject.transform.position - finalPosition;
-                    rejoinStarting = false;
-                }
-
-                rejoinOffset = Vector3.SmoothDamp(rejoinOffset, Vector3.zero, ref rejoinVelocity,
-                    rejoinSmoothTime, rejoinMaxSpeed, Time.deltaTime);
-
-                if (rejoinOffset.sqrMagnitude < 0.0004f) // within 2 cm - hand over to normal following
-                    rejoining = false;
-                else
-                    finalPosition += rejoinOffset;
-            }
-
-            followObject.transform.position = finalPosition;
-        }
-        // When not in proximity, the follow object stays where it is
-    }
-
-    private Vector3 ApplyOffsetToSplinePosition(Vector3 splinePosition, float t){
-        // To apply the offset properly, we need to know the spline direction
-        Vector3 splineDirection = EvaluateSplineDirection(t);
-
-        // Create a local coordinate system based on the spline
-        Vector3 forward = splineDirection.normalized;
-        Vector3 up = Vector3.up; // Default up direction
-        Vector3 right = Vector3.Cross(up, forward).normalized;
-        up = Vector3.Cross(forward, right).normalized; // Re-calculate up for orthogonality
-
-        // Apply the offset in this local coordinate system
-        return splinePosition +
-               right * currentOffset.x +
-               up * currentOffset.y +
-               forward * currentOffset.z;
-    }
-
-    // Gets the approximate distance from a point to the spline
-    private float GetDistanceToSpline(Vector3 point){
-        // Reset closest distance tracking
-        closestDistanceToSpline = float.MaxValue;
-
-        // Sample points along the spline to find closest one to the point
-        for (int i = 0; i <= splineSampleCount; i++){
-            float t = (float)i / splineSampleCount;
-            Vector3 pointOnSpline = EvaluateSplinePosition(t);
-            float distance = Vector3.Distance(pointOnSpline, point);
-
-            if (distance < closestDistanceToSpline){
-                closestDistanceToSpline = distance;
-                closestPointOnSpline = pointOnSpline;
-
-                // Early exit optimization - if we're already within threshold, no need to check more points
-                if (closestDistanceToSpline <= proximityThreshold){
-                    break;
-                }
-            }
-        }
-
-        return closestDistanceToSpline;
-    }
-
-    // Get approximate bounds of the spline for quick rejection tests
-    private Bounds GetApproximateSplineBounds(){
-        // Start with a point on the spline
-        Vector3 firstPoint = EvaluateSplinePosition(0);
-        Bounds bounds = new Bounds(firstPoint, Vector3.zero);
-
-        // Sample a few points to create a bounding box
-        int boundsSamples = 10; // Keep this low for performance
-        for (int i = 1; i <= boundsSamples; i++){
-            float t = (float)i / boundsSamples;
-            bounds.Encapsulate(EvaluateSplinePosition(t));
-        }
-
-        return bounds;
-    }
-
-    // Gets the raw closest point on the spline (without direction locking)
-    private float FindRawClosestPointOnSpline(Vector3 targetPosition)
+    private Vector3 GetInsideClosedPosition()
     {
-        float closestDistance = float.MaxValue;
-        float closestT = 0f;
-        
-        // Number of samples to check along the spline - use higher resolution for position finding
-        int sampleCount = Mathf.Max(50, splineSampleCount * 2);
-        
-        for (int i = 0; i <= sampleCount; i++)
-        {
-            float t = (float)i / sampleCount;
-            Vector3 pointOnSpline = EvaluateSplinePosition(t);
-            
-            float distance = Vector3.Distance(pointOnSpline, targetPosition);
-            if (distance < closestDistance)
-            {
-                closestDistance = distance;
-                closestT = t;
-            }
-        }
-        
-        return closestT;
+        if (insidePositionMode == ClosedSplinePositionMode.RelativeToTarget)
+            return trackingTarget.position + currentOffset;
+
+        // Fixed offset from the spline's origin
+        return splineContainer.transform.position + currentOffset;
     }
 
-    // Gets the position at a normalized point (0-1) along the spline
-    private Vector3 EvaluateSplinePosition(float t){
-        // Ensure we have a valid spline to evaluate
-        if (splineContainer != null && splineContainer.Spline != null){
-            return splineContainer.EvaluatePosition(t);
-        }
-
-        return transform.position;
+    private void UpdateOffset()
+    {
+        // Smoothly transition offset changes
+        currentOffset = Vector3.Lerp(currentOffset, positionOffset,
+            Time.deltaTime * offsetTransitionSpeed);
     }
 
-    // Gets the direction (tangent) at a normalized point (0-1) along the spline
-    private Vector3 EvaluateSplineDirection(float t){
-        // Ensure we have a valid spline to evaluate
-        if (splineContainer != null && splineContainer.Spline != null){
-            return splineContainer.EvaluateTangent(t);
-        }
-
-        return Vector3.forward;
-    }
-
-    // Determines if a point is inside a closed spline
-    private bool IsPointInsideClosedSpline(Vector3 point){
-        if (splineContainer == null || splineContainer.Spline == null || !splineContainer.Spline.Closed)
-            return false;
-
-        // For this to work, we need to project everything onto a consistent plane
-        // We'll use the XZ plane (horizontal plane) as that's most common for gameplay
-
-        // Implementation of ray-casting algorithm for point-in-polygon test
-        // For a point to be inside, a ray from the point in any fixed direction 
-        // will intersect the polygon boundary an odd number of times
-
-        int intersectionCount = 0;
-        float rayLength = 1000f; // Long enough to extend beyond the spline
-
-        // Sample points along the spline to form our polygon
-        // We need more points for accurate inside/outside detection
-        int polygonSamples = Mathf.Max(50, splineSampleCount * 2);
-        Vector3[] splinePoints = new Vector3[polygonSamples];
-
-        for (int i = 0; i < polygonSamples; i++){
-            float t = (float)i / polygonSamples;
-            splinePoints[i] = EvaluateSplinePosition(t);
-        }
-
-        // Cast a ray in the positive X direction
-        Vector3 rayStart = point;
-        Vector3 rayEnd = point + new Vector3(rayLength, 0, 0);
-
-        // Check intersections with each polygon edge
-        for (int i = 0; i < splinePoints.Length; i++){
-            // Get current edge (line segment)
-            Vector3 p1 = splinePoints[i];
-            Vector3 p2 = splinePoints[(i + 1) % splinePoints.Length];
-
-            // Check if ray intersects this edge
-            if (RayIntersectsLineSegment(rayStart, rayEnd, p1, p2)){
-                intersectionCount++;
-            }
-        }
-
-        // If intersection count is odd, the point is inside
-        return (intersectionCount % 2) == 1;
-    }
-
-// Checks if a ray intersects a line segment (projected onto XZ plane)
-    private bool RayIntersectsLineSegment(Vector3 rayStart, Vector3 rayEnd, Vector3 lineP1, Vector3 lineP2){
-        // Project everything onto XZ plane by ignoring Y component for this calculation
-        Vector2 rayStart2D = new Vector2(rayStart.x, rayStart.z);
-        Vector2 rayEnd2D = new Vector2(rayEnd.x, rayEnd.z);
-        Vector2 lineP12D = new Vector2(lineP1.x, lineP1.z);
-        Vector2 lineP22D = new Vector2(lineP2.x, lineP2.z);
-
-        // Check if the line segment crosses the ray's path
-        // First, check if line segment straddles the ray's X-parallel line
-        if ((lineP12D.y > rayStart2D.y && lineP22D.y <= rayStart2D.y) ||
-            (lineP22D.y > rayStart2D.y && lineP12D.y <= rayStart2D.y)){
-            // Calculate the X-coordinate of the intersection
-            float intersectX = lineP12D.x + (rayStart2D.y - lineP12D.y) * (lineP22D.x - lineP12D.x) / (lineP22D.y - lineP12D.y);
-
-            // Check if intersection is along the positive ray
-            if (intersectX >= rayStart2D.x){
-                return true;
-            }
-        }
-
-        return false;
-    }
+    #endregion
 
     #region Debug Visuals
 
-    private void OnDrawGizmosSelected(){
+    private void OnDrawGizmosSelected()
+    {
         if (!showDebugVisuals) return;
 
-        SplineContainer spline = GetComponent<SplineContainer>();
-        if (spline == null) return;
+        // Awake hasn't run in edit mode
+        if (splineContainer == null) splineContainer = GetComponent<SplineContainer>();
+        if (splineContainer == null || splineContainer.Spline == null) return;
 
-        // Draw the spline itself more clearly
+        DrawSplineBase();
+
+        if (Application.isPlaying && isInitialized && trackingTarget != null && followObject != null)
+        {
+            DrawRuntimeDebugVisuals();
+        }
+        else
+        {
+            DrawEditorDebugVisuals();
+        }
+    }
+
+    private void DrawSplineBase()
+    {
+        // Draw the spline itself
         Gizmos.color = new Color(debugColor.r * 0.8f, debugColor.g * 0.8f, debugColor.b * 0.8f, 0.5f);
 
-        // Visualize the spline with sample points
-        if (showSamplePoints){
-            for (int i = 0; i <= splineSampleCount; i++){
+        // Show sample points along the spline if enabled
+        if (showSamplePoints)
+        {
+            for (int i = 0; i <= splineSampleCount; i++)
+            {
                 float t = (float)i / splineSampleCount;
-                if (spline.Spline != null){
-                    Vector3 point = spline.EvaluatePosition(t);
-                    Gizmos.DrawSphere(point, 0.2f);
-                }
-            }
-        }
-
-        // If we're in play mode and initialized, show the relevant debug visuals
-        if (Application.isPlaying && isInitialized){
-            // Draw a visual indication of the closest point on the spline to the target
-            if (trackingTarget != null){
-                // Get spline closed state
-                bool isSplineClosed = spline != null && spline.Spline != null && spline.Spline.Closed;
-
-                // Draw different indicators based on state
-                switch (currentState){
-                    case PositionState.InsideClosed:
-                        // Inside closed spline indicator
-                        Gizmos.color = Color.cyan;
-                        Gizmos.DrawLine(trackingTarget.position, followObject.transform.position);
-                        Gizmos.DrawWireSphere(trackingTarget.position, 1.0f);
-
-                        // Draw "inside" icon
-                        Gizmos.DrawIcon(trackingTarget.position + Vector3.up * 2f, "d_greenLight", true);
-                        break;
-
-                    case PositionState.Transitioning:
-                        // Transitioning between states
-                        Gizmos.color = new Color(1f, 0.5f, 0f, 0.8f);
-                        Gizmos.DrawLine(transitionStartPosition, transitionTargetPosition);
-
-                        // Draw progress indicator
-                        Gizmos.DrawSphere(Vector3.Lerp(transitionStartPosition, transitionTargetPosition, transitionProgress), 0.3f);
-                        break;
-
-                    case PositionState.Normal:
-                        // Normal state - show proximity
-                        Gizmos.color = closestDistanceToSpline <= proximityThreshold ? Color.green : Color.yellow;
-                        Gizmos.DrawLine(trackingTarget.position, closestPointOnSpline);
-                        Gizmos.DrawSphere(closestPointOnSpline, 0.5f);
-                        break;
-                }
-
-                // Draw sleep state indicator
-                if (isSleeping){
-                    Gizmos.color = new Color(0.5f, 0.5f, 0.5f, 0.8f);
-                    DrawSleepIndicator();
-                }
-
-                // Draw a dashed line from the closest point to the actual follower position
-                Vector3 followerPos = followObject.transform.position;
-                Gizmos.color = debugColor;
-                Gizmos.DrawLine(followerPos, closestPointOnSpline);
-
-                // Visualize the current position on the spline
-                Vector3 currentPos = EvaluateSplinePosition(currentSplinePosition);
-                Gizmos.color = Color.blue;
-                Gizmos.DrawSphere(currentPos, 0.4f);
-
-                // Visualize the sleep threshold
-                Gizmos.color = new Color(1f, 0.5f, 0f, 0.2f); // Orange, semi-transparent
-                Bounds splineBounds = GetApproximateSplineBounds();
-                splineBounds.Expand(sleepThreshold);
-                Gizmos.DrawWireCube(splineBounds.center, splineBounds.size);
-                
-                // Visualize the tracking direction
-                if (isSplineClosed)
-                {
-                    // Draw an arrow indicating the current tracking direction
-                    float arrowT = currentSplinePosition + (currentDirection * 0.05f);
-                    arrowT = Mathf.Repeat(arrowT, 1f);
-                    Vector3 arrowPos = EvaluateSplinePosition(arrowT);
-                    
-                    Gizmos.color = new Color(1f, 0.3f, 0.3f); // Reddish
-                    Gizmos.DrawLine(currentPos, arrowPos);
-                    
-                    // Draw a small sphere at the arrow tip
-                    Gizmos.DrawSphere(arrowPos, 0.25f);
-                }
-            }
-        }
-        else{
-            // In edit mode, show a representation of the proximity threshold
-            if (spline.Spline != null){
-                Gizmos.color = new Color(debugColor.r, debugColor.g, debugColor.b, 0.2f);
-
-                // Display the proximity threshold along the spline
-                int tubeSamples = 12; // Lower for better editor performance
-                for (int i = 0; i <= tubeSamples; i++){
-                    float t = (float)i / tubeSamples;
-                    Vector3 point = spline.EvaluatePosition(t);
-                    Gizmos.DrawWireSphere(point, proximityThreshold);
-                }
-
-                // If closed spline, draw a special indicator
-                if (spline.Spline.Closed){
-                    Gizmos.color = new Color(0f, 1f, 1f, 0.15f); // Cyan, very transparent
-
-                    // Draw a filled area to represent the inside of the closed spline
-                    // (This is an approximation since we can't actually draw filled polygons with Gizmos)
-                    Vector3 center = spline.transform.position;
-                    for (int i = 0; i < tubeSamples; i++){
-                        float t1 = (float)i / tubeSamples;
-                        float t2 = (float)(i + 1) / tubeSamples;
-
-                        Vector3 p1 = spline.EvaluatePosition(t1);
-                        Vector3 p2 = spline.EvaluatePosition(t2);
-
-                        // Draw triangles from center to edges to simulate fill
-                        Gizmos.DrawLine(center, p1);
-                        Gizmos.DrawLine(center, p2);
-                        Gizmos.DrawLine(p1, p2);
-                    }
-                }
+                Vector3 point = splineContainer.EvaluatePosition(t);
+                Gizmos.DrawSphere(point, 0.15f);
             }
         }
     }
 
-    private void DrawSleepIndicator(){
-        Vector3 pos = transform.position + Vector3.up * 2f;
+    private void DrawRuntimeDebugVisuals()
+    {
+        // Draw proximity threshold first (so it's behind other elements)
+        if (showProximityThreshold)
+        {
+            DrawProximityThreshold();
+        }
+
+        // Set color based on current state
+        switch (currentState)
+        {
+            case FollowState.Normal:
+                Gizmos.color = Color.green;
+                break;
+            case FollowState.InsideClosed:
+                Gizmos.color = Color.cyan;
+                DrawInsideClosedIndicators();
+                break;
+            case FollowState.OutOfRange:
+                Gizmos.color = Color.yellow;
+                break;
+        }
+
+        // Draw connection between target and follower
+        Gizmos.DrawLine(trackingTarget.position, followObject.transform.position);
+
+        // Draw target position
+        Gizmos.DrawWireSphere(trackingTarget.position, 0.5f);
+
+        // Draw current position on spline
+        Vector3 currentPos = splineContainer.EvaluatePosition(currentSplinePosition);
+        Gizmos.color = Color.blue;
+        Gizmos.DrawSphere(currentPos, 0.3f);
+
+        // Draw follower position
+        Gizmos.color = debugColor;
+        Gizmos.DrawSphere(followObject.transform.position, 0.25f);
+
+        // Draw line from spline position to follower (showing offset)
+        if (Vector3.Distance(currentPos, followObject.transform.position) > 0.1f)
+        {
+            Gizmos.color = new Color(debugColor.r, debugColor.g, debugColor.b, 0.7f);
+            Gizmos.DrawLine(currentPos, followObject.transform.position);
+        }
+
+        // Draw tracking direction on closed splines
+        if (splineContainer.Spline.Closed && currentState == FollowState.Normal)
+        {
+            DrawDirectionArrow(currentPos);
+        }
 
         // Draw sleep indicator
+        if (sleepManager.IsSleeping)
+        {
+            DrawSleepIndicator();
+        }
+
+        // Draw sleep bounds if enabled
+        if (showSleepBounds)
+        {
+            DrawSleepBounds();
+        }
+
+        // Draw proximity information
+        DrawProximityIndicators();
+    }
+
+    private void DrawEditorDebugVisuals()
+    {
+        // Show proximity threshold in editor
+        if (showProximityThreshold)
+        {
+            DrawProximityThreshold();
+        }
+
+        // Show closed spline area if applicable
+        if (showClosedSplineArea && splineContainer.Spline.Closed)
+        {
+            DrawClosedSplineArea();
+        }
+
+        // Show sleep bounds if enabled
+        if (showSleepBounds)
+        {
+            DrawSleepBounds();
+        }
+    }
+
+    private void DrawInsideClosedIndicators()
+    {
+        // Draw special indicators when inside closed spline
+        Gizmos.color = Color.cyan;
+        Gizmos.DrawWireSphere(trackingTarget.position, 1.0f);
+
+        // Draw "inside" icon
+        Vector3 iconPos = trackingTarget.position + Vector3.up * 2f;
+        Gizmos.DrawIcon(iconPos, "d_greenLight", true);
+
+        // Draw the entering transition and its progress
+        if (entering)
+        {
+            Gizmos.color = new Color(1f, 0.5f, 0f, 0.8f);
+            Gizmos.DrawLine(enterStartPosition, followObject.transform.position);
+            Gizmos.DrawSphere(followObject.transform.position, 0.3f);
+        }
+
+        // Draw direct connection line
+        Gizmos.color = new Color(0f, 1f, 1f, 0.6f);
+        Gizmos.DrawLine(trackingTarget.position, followObject.transform.position);
+    }
+
+    private void DrawDirectionArrow(Vector3 currentPos)
+    {
+        // Draw an arrow indicating the current tracking direction
+        float arrowT = Mathf.Repeat(currentSplinePosition + (currentDirection * 0.05f), 1f);
+        Vector3 arrowPos = splineContainer.EvaluatePosition(arrowT);
+
+        Gizmos.color = new Color(1f, 0.3f, 0.3f); // Reddish
+        Gizmos.DrawLine(currentPos, arrowPos);
+
+        // Draw a small sphere at the arrow tip
+        Gizmos.DrawSphere(arrowPos, 0.25f);
+    }
+
+    private void DrawSleepIndicator()
+    {
+        Vector3 pos = transform.position + Vector3.up * 3f;
+
+        // Draw sleep icon
+        Gizmos.color = new Color(0.5f, 0.5f, 0.5f, 0.8f);
         Gizmos.DrawIcon(pos, "console.infoicon.sml", true);
 
-        // Draw sleep bounds
-        Bounds splineBounds = GetApproximateSplineBounds();
-        splineBounds.Expand(sleepThreshold);
-        Gizmos.DrawWireCube(splineBounds.center, splineBounds.size);
+        // Draw "ZZZ" effect with spheres
+        for (int i = 0; i < 3; i++)
+        {
+            Vector3 zzz = pos + Vector3.up * (i * 0.5f) + Vector3.right * (i * 0.2f);
+            Gizmos.DrawSphere(zzz, 0.1f);
+        }
     }
-    
+
+    private void DrawSleepBounds()
+    {
+        Gizmos.color = new Color(1f, 0.5f, 0f, 0.2f); // Orange, semi-transparent
+        Bounds splineBounds = SplineUtilities.GetApproximateSplineBounds(splineContainer);
+        splineBounds.Expand(sleepManager.sleepThreshold);
+        Gizmos.DrawWireCube(splineBounds.center, splineBounds.size);
+
+        // Add label
+        Vector3 labelPos = splineBounds.center + Vector3.up * (splineBounds.size.y * 0.5f + 1f);
+        Gizmos.DrawIcon(labelPos, "console.warnicon.sml", true);
+    }
+
+    private void DrawProximityThreshold()
+    {
+        // Make the proximity threshold more visible
+        Gizmos.color = new Color(debugColor.r, debugColor.g, debugColor.b, 0.25f);
+
+        // Draw proximity threshold tubes along the spline
+        int tubeSamples = 15; // Good balance between detail and performance
+        for (int i = 0; i <= tubeSamples; i++)
+        {
+            float t = (float)i / tubeSamples;
+            Vector3 point = splineContainer.EvaluatePosition(t);
+
+            // Draw wire sphere for proximity threshold
+            Gizmos.DrawWireSphere(point, proximityThreshold);
+        }
+
+        // Draw connecting lines between proximity spheres to create a "tube" effect
+        for (int i = 0; i < tubeSamples; i++)
+        {
+            float t1 = (float)i / tubeSamples;
+            float t2 = (float)(i + 1) / tubeSamples;
+
+            Vector3 point1 = splineContainer.EvaluatePosition(t1);
+            Vector3 point2 = splineContainer.EvaluatePosition(t2);
+
+            // Draw lines at proximity threshold distance
+            Vector3 direction1 = splineContainer.EvaluateTangent(t1);
+            Vector3 direction2 = splineContainer.EvaluateTangent(t2);
+
+            // Get perpendicular vectors for "tube" outline
+            Vector3 right1 = Vector3.Cross(Vector3.up, direction1).normalized * proximityThreshold;
+            Vector3 right2 = Vector3.Cross(Vector3.up, direction2).normalized * proximityThreshold;
+
+            // Draw tube outline
+            Gizmos.color = new Color(debugColor.r, debugColor.g, debugColor.b, 0.3f);
+            Gizmos.DrawLine(point1 + right1, point2 + right2);
+            Gizmos.DrawLine(point1 - right1, point2 - right2);
+        }
+    }
+
+    private void DrawClosedSplineArea()
+    {
+        Gizmos.color = new Color(0f, 1f, 1f, 0.1f); // Cyan, very transparent
+
+        // Draw triangular segments to approximate the filled area
+        Vector3 center = splineContainer.transform.position;
+        int segments = 20;
+
+        for (int i = 0; i < segments; i++)
+        {
+            float t1 = (float)i / segments;
+            float t2 = (float)(i + 1) / segments;
+
+            Vector3 p1 = splineContainer.EvaluatePosition(t1);
+            Vector3 p2 = splineContainer.EvaluatePosition(t2);
+
+            // Draw lines to create triangular fill effect
+            Gizmos.DrawLine(center, p1);
+            Gizmos.DrawLine(center, p2);
+            Gizmos.DrawLine(p1, p2);
+        }
+
+        // Draw border more prominently
+        Gizmos.color = new Color(0f, 1f, 1f, 0.4f);
+        for (int i = 0; i < segments; i++)
+        {
+            float t1 = (float)i / segments;
+            float t2 = (float)(i + 1) / segments;
+
+            Vector3 p1 = splineContainer.EvaluatePosition(t1);
+            Vector3 p2 = splineContainer.EvaluatePosition(t2);
+
+            Gizmos.DrawLine(p1, p2);
+        }
+    }
+
+    private void DrawProximityIndicators()
+    {
+        // Color code based on proximity (distance as of the last update)
+        if (distanceToSpline <= proximityThreshold)
+        {
+            Gizmos.color = Color.green;
+        }
+        else if (distanceToSpline <= sleepManager.sleepThreshold)
+        {
+            Gizmos.color = Color.yellow;
+        }
+        else
+        {
+            Gizmos.color = Color.red;
+        }
+
+        // Draw distance line from target to current point on spline
+        Vector3 closestPoint = splineContainer.EvaluatePosition(currentSplinePosition);
+        Gizmos.DrawLine(trackingTarget.position, closestPoint);
+
+        // Draw small indicator at closest point
+        Gizmos.DrawSphere(closestPoint, 0.2f);
+    }
+
+    // Additional utility for showing state information in editor
+    private void OnDrawGizmos()
+    {
+        if (!showDebugVisuals) return;
+
+        // Show basic state even when not selected (less intrusive)
+        if (Application.isPlaying && isInitialized && trackingTarget != null && followObject != null)
+        {
+            // Just show a small connection line
+            Gizmos.color = new Color(debugColor.r, debugColor.g, debugColor.b, 0.05f);
+            Gizmos.DrawLine(trackingTarget.position, followObject.transform.position);
+        }
+    }
+
     #endregion
 }
