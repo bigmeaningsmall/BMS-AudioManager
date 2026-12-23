@@ -549,7 +549,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: df40babdfee65704c91807dc33734161, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::IntensityTest
-  set: {fileID: 11400000, guid: 3e6debe9cbf549649b67f199021f910b, type: 2}
+  set: {fileID: 11400000, guid: b34acb4d28e64470b413651089f0d79f, type: 2}
   playOnStart: 1
   fadeOverride: -1
 --- !u!4 &857660700
