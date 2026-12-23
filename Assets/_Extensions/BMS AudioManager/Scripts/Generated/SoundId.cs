@@ -72,4 +72,8 @@ public enum SoundId
     SoundDef_ThemeSongMain = 64,
     SoundDef_ThemeSongSynthPopA = 65,
     SoundDef_ThemeSongSynthPopB = 66,
+    TestAmbient_01_Pond = 67,
+    TestAmbient_02_Still = 68,
+    TestAmbient_03_Lilly = 69,
+    TestAmbient_04_Reeds = 70,
 }
