@@ -55,6 +55,11 @@ AudioEvent.PlayTrackFull(forestDef, 0.8f, 1f, 0f, FadeType.Crossfade, 2f, FadeTa
 > random intro stinger or ambient bed). Single-clip defs always play the primary clip. The choice is
 > made once per play - a looping track repeats the chosen clip, it doesn't reshuffle each loop.
 
+> **Loop cue (BGM, Ambient, Aux1, Aux2):** set `loopCue` / `loopCueFade` on the SoundDefinition and every `AudioEvent`
+> call uses them. When raising `AudioEventManager.PlayTrack` yourself, pass them as the last two arguments,
+> after `minDistance` and `maxDistance`. While a cue is in use `AudioSource.loop` is off - use
+> `AudioTrack.IsSourceLooping(source)` to ask whether a track source loops.
+
 ### Stop Track
 
 ```csharp

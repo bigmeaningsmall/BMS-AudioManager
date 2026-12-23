@@ -91,6 +91,20 @@ public class AudioTrackEditor : Editor
         }
         EditorGUILayout.EndHorizontal();
 
+        // Loop tail - the previous copy of a cued loop, playing out its ending
+        AudioLoopCue loopCue = track.MainLoopCue;
+        if (loopCue != null)
+        {
+            AudioSource tail = loopCue.Tail;
+            GUI.color = tail != null ? Color.magenta : Color.gray;
+            EditorGUILayout.BeginHorizontal();
+            EditorGUILayout.LabelField("Loop Tail:", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField(tail != null
+                ? $"Vol: {tail.volume:F2} | {tail.clip.length - tail.time:F1}s left"
+                : "Waiting for cue");
+            EditorGUILayout.EndHorizontal();
+        }
+
         GUI.color = Color.white;
 
     }
@@ -196,6 +210,25 @@ public class AudioTrackEditor : Editor
         
         // Show clip name
         EditorGUILayout.LabelField($"Playing: {activeSource.clip.name}", EditorStyles.miniLabel);
+
+        DrawLoopCue(track, activeSource, progressRect);
+    }
+
+    // Marks the loop cue on the progress bar, with a button to hear the loop without waiting for it
+    private void DrawLoopCue(AudioTrack track, AudioSource activeSource, Rect progressRect)
+    {
+        AudioLoopCue loopCue = track.MainLoopCue;
+        if (loopCue == null || !loopCue.Looping || activeSource != track.MainSource) return;
+
+        float cueTime = loopCue.CueTime;
+        float markerX = progressRect.x + progressRect.width * (cueTime / activeSource.clip.length);
+        EditorGUI.DrawRect(new Rect(markerX - 1f, progressRect.y, 2f, progressRect.height), Color.yellow);
+
+        EditorGUILayout.BeginHorizontal();
+        EditorGUILayout.LabelField($"Loop cue at {cueTime:F1}s ({activeSource.clip.length - cueTime:F1}s before the end)", EditorStyles.miniLabel);
+        if (GUILayout.Button("Skip to Loop Cue", GUILayout.Width(120)))
+            activeSource.time = Mathf.Max(0f, cueTime - 3f);
+        EditorGUILayout.EndHorizontal();
     }
 
     private void DrawWaveformSection(AudioTrack track)

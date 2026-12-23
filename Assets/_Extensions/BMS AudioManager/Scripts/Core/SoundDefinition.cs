@@ -56,6 +56,12 @@ public class SoundDefinition : ScriptableObject
     public bool loop = true;
     [Range(0f, 1f)] public float spatialBlend = 0f;
 
+    [Header("Loop Cue (BGM, Ambient, Aux1, Aux2)")]
+    [Tooltip("Seconds before the end of the clip at which the looped copy starts, so the ending overlaps the new beginning. 0 = normal loop. Needs 'loop' on. Capped at half the clip length.")]
+    [Min(0f)] public float loopCue = 0f;
+    [Tooltip("Crossfade the two copies over the overlap. Leave off when the audio already has its own fades; turn on when it ends abruptly.")]
+    public bool loopCueFade = false;
+
     [Header("Default Fade")]
     public FadeType fadeType = FadeType.FadeInOut;
     [Range(0f, 10f)] public float fadeDuration = 0.5f;

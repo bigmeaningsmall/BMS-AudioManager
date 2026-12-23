@@ -69,6 +69,30 @@ Use this to play, stop, or pause a BGM / Ambient / Dialogue track when a player 
 | **Event Delay** | Seconds to wait before playing after trigger |
 | **Event Name** | Optional label shown in debug logs |
 
+### Loop Cue - Seamless Loops for Tracks with Endings
+
+A normal loop jumps from the last sample to the first, so a track that fades out or rings on leaves a
+gap. A **Loop Cue** starts the next copy *before* the end, so the ending plays over the new beginning.
+Set it on the **SoundDefinition** (a sender always uses its definition's cue):
+
+| Field | What it does |
+|---|---|
+| **Loop Cue** | Seconds before the end at which the next copy starts. `0` = normal loop. Capped at half the clip length |
+| **Loop Cue Fade** | Crossfades the two copies over the overlap |
+
+| Your audio | Loop Cue | Loop Cue Fade |
+|---|---|---|
+| Already loops seamlessly | `0` | - |
+| Has its own fade out / tail | About the length of the tail, plus any fade in at the start | Off |
+| Ends abruptly | However long you want the crossfade to be | On |
+
+**Tuning by ear:** in Play mode select the track's child of the AudioManager (e.g. **Ambient** or **BGM**). The progress bar marks
+the cue, and **Skip to Loop Cue** jumps to 3 seconds before it. A changed value applies the next time the
+sound is played.
+
+> With **variations**, the same cue is used for every clip, measured from that clip's own end.
+> Loop cues work on **BGM**, **Ambient**, **Aux1** and **Aux2**. **Dialogue** and SFX ignore them.
+
 ### Collision / Trigger Zone Setup
 
 | Field | What it does |

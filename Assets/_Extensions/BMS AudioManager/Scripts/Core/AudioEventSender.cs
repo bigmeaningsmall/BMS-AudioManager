@@ -221,11 +221,11 @@ public class AudioEventSender : MonoBehaviour
             useFadeTarget = soundDefinition.fadeTarget;
         }
 
-        // Distances always come from the def when assigned (applies to spatialised tracks).
+        // Distances and the loop cue belong to the clip, so they always come from the def.
         useMinDistance = soundDefinition.minDistance;
         useMaxDistance = soundDefinition.maxDistance;
 
-        AudioEventManager.PlayTrack(audioTrackType, -1, "", useVolume, usePitch, useSpatialBlend, useFadeType, useFadeDuration, useFadeTarget, useLoop, eventDelay, targetTransform, eventName, directClip, useMinDistance, useMaxDistance);
+        AudioEventManager.PlayTrack(audioTrackType, -1, "", useVolume, usePitch, useSpatialBlend, useFadeType, useFadeDuration, useFadeTarget, useLoop, eventDelay, targetTransform, eventName, directClip, useMinDistance, useMaxDistance, soundDefinition.loopCue, soundDefinition.loopCueFade);
         startedPlayback = true;
 
     }

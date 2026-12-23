@@ -25,6 +25,7 @@ A Unity audio management system featuring 3-source crossfading, an event-driven 
 - **Loadable Sound Banks** - group definitions into `SoundBank` assets, loaded globally at startup or per-scene (ref-counted) for availability control
 - **One-Click Generation** - the editor generator mirrors a (configurable) audio folder into definitions, banks, and the `SoundId` enum; idempotent and rename-safe (GUID-matched)
 - **3-Source Audio System** - Seamless crossfading and fade transitions with no audio gaps
+- **Loop Cue (BGM, Ambient, Aux1, Aux2)** - start the looped copy a set time before the end, so tracks with fades or tails loop without a gap
 - **5 Independent Tracks** - BGM, Ambient, Dialogue, Aux1, and Aux2 with separate state machines
 - **Full Fade Control** - FadeInOut and Crossfade types; target volume, pitch, or both
 - **SFX System** - Dynamic instantiation, looping, 3D positioning, pitch/volume randomisation, probability-based playback - all driven by the definition

@@ -40,6 +40,8 @@ public class AudioTrack : MonoBehaviour
         public AudioSource MainSource => mainSource != null && mainSource ? mainSource : null;
         public AudioSource CueSource => cueSource != null && cueSource ? cueSource : null;
         public AudioSource OutgoingSource => outgoingSource != null && outgoingSource ? outgoingSource : null;
+        // The main source's loop cue, or null when it loops normally
+        public AudioLoopCue MainLoopCue => mainSource != null ? mainSource.GetComponent<AudioLoopCue>() : null;
     #endif
     #endregion
     
@@ -125,7 +127,7 @@ public class AudioTrack : MonoBehaviour
     /// </summary>
     public void Play(int trackNumber, string trackName, float volume, float pitch, float spatialBlend,
                      FadeType fadeType, float fadeDuration, FadeTarget fadeTarget, bool loop, Transform attachTo, AudioClip directClip = null,
-                     float minDistance = 1f, float maxDistance = 500f)
+                     float minDistance = 1f, float maxDistance = 500f, float loopCue = 0f, bool loopCueFade = false)
     {
         AudioDebug.Log($"[Track] Play called - Current State: {currentState}, FadeType: {fadeType}");
 
@@ -136,6 +138,9 @@ public class AudioTrack : MonoBehaviour
         currentMinDistance = minDistance;
         currentMaxDistance = maxDistance;
         isLooping = loop;
+        LoopSettings loopSettings = SupportsLoopCue
+            ? new LoopSettings(loop, loopCue, loopCueFade)
+            : new LoopSettings(loop);
 
         // Get the audio clip
         AudioClip clip = ResolveAudioClip(trackNumber, trackName, directClip);
@@ -150,18 +155,18 @@ public class AudioTrack : MonoBehaviour
         {
             case AudioTrackState.Stopped:
                 // Simple case - just start playing
-                StartFromStopped(clip, volume, pitch, spatialBlend, fadeDuration, fadeTarget, loop, attachTo);
+                StartFromStopped(clip, volume, pitch, spatialBlend, fadeDuration, fadeTarget, loopSettings, attachTo);
                 break;
                 
             case AudioTrackState.Playing:
                 // Need to transition - check fade type
                 if (fadeType == FadeType.Crossfade)
                 {
-                    StartCrossfade(clip, volume, pitch, spatialBlend, fadeDuration, fadeTarget, loop, attachTo);
+                    StartCrossfade(clip, volume, pitch, spatialBlend, fadeDuration, fadeTarget, loopSettings, attachTo);
                 }
                 else
                 {
-                    StartFadeOutIn(clip, volume, pitch, spatialBlend, fadeDuration, fadeTarget, loop, attachTo);
+                    StartFadeOutIn(clip, volume, pitch, spatialBlend, fadeDuration, fadeTarget, loopSettings, attachTo);
                 }
                 break;
                 
@@ -174,7 +179,7 @@ public class AudioTrack : MonoBehaviour
                 float pVol = volume, pPitch = pitch, pSpatial = spatialBlend, pFadeDur = fadeDuration;
                 FadeType pFadeType = fadeType;
                 FadeTarget pFadeTarget = fadeTarget;
-                bool pLoop = loop;
+                LoopSettings pLoop = loopSettings;
                 Transform pAttach = attachTo;
 
                 pendingPlayAction = () =>
@@ -192,11 +197,11 @@ public class AudioTrack : MonoBehaviour
                 // ALWAYS use 3-source safety when transitioning during any fade
                 if (fadeType == FadeType.Crossfade)
                 {
-                    HandlePlayDuringCrossfade(clip, volume, pitch, spatialBlend, fadeType, fadeDuration, fadeTarget, loop, attachTo);
+                    HandlePlayDuringCrossfade(clip, volume, pitch, spatialBlend, fadeType, fadeDuration, fadeTarget, loopSettings, attachTo);
                 }
                 else
                 {
-                    StartFadeOutIn(clip, volume, pitch, spatialBlend, fadeDuration, fadeTarget, loop, attachTo);
+                    StartFadeOutIn(clip, volume, pitch, spatialBlend, fadeDuration, fadeTarget, loopSettings, attachTo);
                 }
                 break;
                 
@@ -204,7 +209,7 @@ public class AudioTrack : MonoBehaviour
                 // The paused source is silent - discard it and start the new clip fresh
                 // (e.g. pause menu paused the music, then "Main Menu" plays new music).
                 InstantStop();
-                StartFromStopped(clip, volume, pitch, spatialBlend, fadeDuration, fadeTarget, loop, attachTo);
+                StartFromStopped(clip, volume, pitch, spatialBlend, fadeDuration, fadeTarget, loopSettings, attachTo);
                 break;
 
             case AudioTrackState.AdjustingParameters:
@@ -223,7 +228,7 @@ public class AudioTrack : MonoBehaviour
 
             case AudioTrackState.FadingOut:
                 // Interrupt fade-out and crossfade to new track
-                HandlePlayDuringFadeOut(clip, volume, pitch, spatialBlend, fadeType, fadeDuration, fadeTarget, loop, attachTo);
+                HandlePlayDuringFadeOut(clip, volume, pitch, spatialBlend, fadeType, fadeDuration, fadeTarget, loopSettings, attachTo);
                 break;
         }
     }
@@ -317,6 +322,10 @@ public class AudioTrack : MonoBehaviour
             }
             mainSource = cueSource;
             cueSource = null;
+
+            // A FadeInOut cue waits unplayed until the fade out ends. Start it so there is something to resume.
+            if (currentState == AudioTrackState.FadingOut && !mainSource.isPlaying)
+                mainSource.Play();
         }
 
         // Now pause the main source
@@ -361,7 +370,7 @@ public class AudioTrack : MonoBehaviour
         {
             // Instant resume
             mainSource.UnPause();
-            mainSource.volume = targetVolume;
+            SetVolume(mainSource, targetVolume);
             mainSource.pitch = targetPitch;
             currentState = AudioTrackState.Playing;
         }
@@ -501,7 +510,7 @@ public class AudioTrack : MonoBehaviour
         }
         
         // Loop setting - instant
-        mainSource.loop = newLoop;
+        SetLooping(mainSource, newLoop);
         
         // Spatial blend - instant (could be faded in Phase 2)
         ApplyRolloff(mainSource, newSpatialBlend);
@@ -516,7 +525,7 @@ public class AudioTrack : MonoBehaviour
         {
             // Instant parameter changes when no fade duration
             if (fadeTarget == FadeTarget.FadeVolume || fadeTarget == FadeTarget.FadeBoth)
-                mainSource.volume = newVolume;
+                SetVolume(mainSource, newVolume);
                 
             if (fadeTarget == FadeTarget.FadePitch || fadeTarget == FadeTarget.FadeBoth)
                 mainSource.pitch = newPitch;
@@ -547,9 +556,12 @@ public class AudioTrack : MonoBehaviour
     // ==================== 3-SOURCE SAFETY METHODS ====================
     
     private void HandlePlayDuringCrossfade(AudioClip clip, float volume, float pitch, float spatialBlend,
-        FadeType fadeType, float fadeDuration, FadeTarget fadeTarget, bool loop, Transform attachTo)
+        FadeType fadeType, float fadeDuration, FadeTarget fadeTarget, LoopSettings loop, Transform attachTo)
     {
         AudioDebug.Log("[Track] Handling Play during crossfade - 3-source safety engaged");
+
+        // Main is about to be demoted, so its fade in must not carry on with whatever replaces it
+        if (mainCoroutine != null) { StopCoroutine(mainCoroutine); mainCoroutine = null; }
 
         // Discard the existing outgoing source — it was nearly silent anyway
         if (outgoingSource != null)
@@ -569,14 +581,14 @@ public class AudioTrack : MonoBehaviour
             outgoingSource = cueSource;
             cueSource = null;
             float remainingDuration = RemainingFadeDuration(outgoingSource, fadeDuration);
-            outgoingCoroutine = StartCoroutine(FadeOutAndDestroy(outgoingSource, remainingDuration, fadeTarget));
+            outgoingCoroutine = StartCoroutine(FadeOutAndDestroy(remainingDuration, fadeTarget));
         }
         else if (mainSource != null)
         {
             outgoingSource = mainSource;
             mainSource = null;
             float remainingDuration = RemainingFadeDuration(outgoingSource, fadeDuration);
-            outgoingCoroutine = StartCoroutine(FadeOutAndDestroy(outgoingSource, remainingDuration, fadeTarget));
+            outgoingCoroutine = StartCoroutine(FadeOutAndDestroy(remainingDuration, fadeTarget));
         }
 
         // Create new cue source for the new track
@@ -584,9 +596,9 @@ public class AudioTrack : MonoBehaviour
         if (cueSource == null) return;
 
         cueSource.clip = clip;
-        cueSource.loop = loop;
+        ApplyLoop(cueSource, loop);
         ApplyRolloff(cueSource, spatialBlend);
-        cueSource.volume = (fadeTarget == FadeTarget.FadeVolume || fadeTarget == FadeTarget.FadeBoth) ? 0f : volume;
+        SetVolume(cueSource, (fadeTarget == FadeTarget.FadeVolume || fadeTarget == FadeTarget.FadeBoth) ? 0f : volume);
         cueSource.pitch = (fadeTarget == FadeTarget.FadePitch || fadeTarget == FadeTarget.FadeBoth) ? 0f : pitch;
         cueSource.Play();
 
@@ -596,7 +608,7 @@ public class AudioTrack : MonoBehaviour
     }
     
     private void HandlePlayDuringFadeOut(AudioClip clip, float volume, float pitch, float spatialBlend,
-        FadeType fadeType, float fadeDuration, FadeTarget fadeTarget, bool loop, Transform attachTo)
+        FadeType fadeType, float fadeDuration, FadeTarget fadeTarget, LoopSettings loop, Transform attachTo)
     {
         // Stop all active coroutines - sources freeze at current volumes
         if (mainCoroutine != null) { StopCoroutine(mainCoroutine); mainCoroutine = null; }
@@ -621,11 +633,11 @@ public class AudioTrack : MonoBehaviour
             if (outgoingSource != null)
             {
                 float remainingOut = RemainingFadeDuration(outgoingSource, fadeDuration);
-                outgoingCoroutine = StartCoroutine(FadeOutAndDestroy(outgoingSource, remainingOut, fadeTarget));
+                outgoingCoroutine = StartCoroutine(FadeOutAndDestroy(remainingOut, fadeTarget));
             }
 
             // Resume cue fade from its current volume toward its target at the original rate
-            float remainingIn = fadeDuration * (1f - Mathf.Clamp01(cueSource.volume / Mathf.Max(targetVolume, 0.001f)));
+            float remainingIn = fadeDuration * (1f - Mathf.Clamp01(GetVolume(cueSource) / Mathf.Max(targetVolume, 0.001f)));
             remainingIn = Mathf.Max(remainingIn, 0.05f);
             currentState = AudioTrackState.Crossfading;
             cueCoroutine = StartCoroutine(FadeInCue(remainingIn, fadeTarget, targetVolume, targetPitch));
@@ -635,7 +647,7 @@ public class AudioTrack : MonoBehaviour
             float pVol = volume, pPitch = pitch, pSpatial = spatialBlend, pFadeDur = fadeDuration;
             FadeType pFadeType = fadeType;
             FadeTarget pFadeTarget = fadeTarget;
-            bool pLoop = loop;
+            LoopSettings pLoop = loop;
             Transform pAttach = attachTo;
             pendingPlayAction = () =>
             {
@@ -663,16 +675,16 @@ public class AudioTrack : MonoBehaviour
                 if (outgoingSource != null)
                 {
                     float remainingFadeOut = RemainingFadeDuration(outgoingSource, fadeDuration);
-                    outgoingCoroutine = StartCoroutine(FadeOutAndDestroy(outgoingSource, remainingFadeOut, fadeTarget));
+                    outgoingCoroutine = StartCoroutine(FadeOutAndDestroy(remainingFadeOut, fadeTarget));
                 }
 
                 cueSource = CreateAudioSource(attachTo, clip);
                 if (cueSource == null) return;
 
                 cueSource.clip = clip;
-                cueSource.loop = loop;
+                ApplyLoop(cueSource, loop);
                 ApplyRolloff(cueSource, spatialBlend);
-                cueSource.volume = (fadeTarget == FadeTarget.FadeVolume || fadeTarget == FadeTarget.FadeBoth) ? 0f : volume;
+                SetVolume(cueSource, (fadeTarget == FadeTarget.FadeVolume || fadeTarget == FadeTarget.FadeBoth) ? 0f : volume);
                 cueSource.pitch = (fadeTarget == FadeTarget.FadePitch || fadeTarget == FadeTarget.FadeBoth) ? 0f : pitch;
                 cueSource.Play();
 
@@ -688,7 +700,7 @@ public class AudioTrack : MonoBehaviour
                 {
                     float remainingFadeOut = RemainingFadeDuration(outgoingSource, fadeDuration);
                     currentState = AudioTrackState.FadingOut;
-                    outgoingCoroutine = StartCoroutine(FadeOutThenFadeIn(outgoingSource, clip, volume, pitch,
+                    outgoingCoroutine = StartCoroutine(FadeOutThenFadeIn(clip, volume, pitch,
                         spatialBlend, remainingFadeOut, fadeDuration, fadeTarget, loop, attachTo));
                 }
                 else
@@ -707,14 +719,14 @@ public class AudioTrack : MonoBehaviour
     private float RemainingFadeDuration(AudioSource source, float fadeDuration)
     {
         if (source == null || targetVolume <= 0f) return fadeDuration;
-        float fraction = Mathf.Clamp01(source.volume / targetVolume);
+        float fraction = Mathf.Clamp01(GetVolume(source) / targetVolume);
         return Mathf.Max(fadeDuration * fraction, 0.05f);
     }
 
     // ==================== STATE TRANSITION METHODS ====================
 
     private void StartFromStopped(AudioClip clip, float volume, float pitch, float spatialBlend,
-        float fadeDuration, FadeTarget fadeTarget, bool loop, Transform attachTo)
+        float fadeDuration, FadeTarget fadeTarget, LoopSettings loop, Transform attachTo)
     {
         AudioDebug.Log($"[DEBUG] StartFromStopped called - fadeTarget: {fadeTarget}, fadeDuration: {fadeDuration}");
     
@@ -722,14 +734,14 @@ public class AudioTrack : MonoBehaviour
         if (mainSource == null) return;
     
         mainSource.clip = clip;
-        mainSource.loop = loop;
+        ApplyLoop(mainSource, loop);
         ApplyRolloff(mainSource, spatialBlend);
     
         if (fadeTarget == FadeTarget.Ignore || fadeDuration <= 0)
         {
             AudioDebug.Log("[DEBUG] Taking INSTANT play path");
             // Instant play
-            mainSource.volume = volume;
+            SetVolume(mainSource, volume);
             mainSource.pitch = pitch;
             mainSource.Play();
             currentState = AudioTrackState.Playing;
@@ -739,11 +751,11 @@ public class AudioTrack : MonoBehaviour
             AudioDebug.Log($"[DEBUG] Taking FADE play path - setting initial volume to: {(fadeTarget == FadeTarget.FadeVolume || fadeTarget == FadeTarget.FadeBoth ? 0f : volume)}");
         
             // Fade in
-            mainSource.volume = (fadeTarget == FadeTarget.FadeVolume || fadeTarget == FadeTarget.FadeBoth) ? 0f : volume;
+            SetVolume(mainSource, (fadeTarget == FadeTarget.FadeVolume || fadeTarget == FadeTarget.FadeBoth) ? 0f : volume);
             mainSource.pitch = (fadeTarget == FadeTarget.FadePitch || fadeTarget == FadeTarget.FadeBoth) ? 0f : pitch;
             mainSource.Play();
         
-            AudioDebug.Log($"[DEBUG] Audio source playing: {mainSource.isPlaying}, volume: {mainSource.volume}");
+            AudioDebug.Log($"[DEBUG] Audio source playing: {mainSource.isPlaying}, volume: {GetVolume(mainSource)}");
         
             currentState = AudioTrackState.FadingIn;
             mainCoroutine = StartCoroutine(FadeInMain(fadeDuration, fadeTarget, volume, pitch));
@@ -753,7 +765,7 @@ public class AudioTrack : MonoBehaviour
     }
     
     private void StartCrossfade(AudioClip clip, float volume, float pitch, float spatialBlend,
-        float fadeDuration, FadeTarget fadeTarget, bool loop, Transform attachTo)
+        float fadeDuration, FadeTarget fadeTarget, LoopSettings loop, Transform attachTo)
     {
         AudioDebug.Log("[Track] Starting crossfade - enforcing 3-source limit");
 
@@ -789,7 +801,7 @@ public class AudioTrack : MonoBehaviour
             outgoingSource = mainSource;
             mainSource = null;
             // Start fade out on the outgoing source
-            outgoingCoroutine = StartCoroutine(FadeOutAndDestroy(outgoingSource, fadeDuration, fadeTarget));
+            outgoingCoroutine = StartCoroutine(FadeOutAndDestroy(fadeDuration, fadeTarget));
         }
 
         // Create new cue source
@@ -797,11 +809,11 @@ public class AudioTrack : MonoBehaviour
         if (cueSource == null) return;
 
         cueSource.clip = clip;
-        cueSource.loop = loop;
+        ApplyLoop(cueSource, loop);
         ApplyRolloff(cueSource, spatialBlend);
 
         // Set initial fade values
-        cueSource.volume = (fadeTarget == FadeTarget.FadeVolume || fadeTarget == FadeTarget.FadeBoth) ? 0f : volume;
+        SetVolume(cueSource, (fadeTarget == FadeTarget.FadeVolume || fadeTarget == FadeTarget.FadeBoth) ? 0f : volume);
         cueSource.pitch = (fadeTarget == FadeTarget.FadePitch || fadeTarget == FadeTarget.FadeBoth) ? 0f : pitch;
         cueSource.Play();
 
@@ -812,11 +824,17 @@ public class AudioTrack : MonoBehaviour
     }
     
     private void StartFadeOutIn(AudioClip clip, float volume, float pitch, float spatialBlend,
-        float fadeDuration, FadeTarget fadeTarget, bool loop, Transform attachTo)
+        float fadeDuration, FadeTarget fadeTarget, LoopSettings loop, Transform attachTo)
     {
         AudioDebug.Log("[Track] Starting Fade Out/In transition");
 
         // IMMEDIATE cleanup of any existing sources (safety)
+        if (mainCoroutine != null)
+        {
+            StopCoroutine(mainCoroutine);
+            mainCoroutine = null;
+        }
+
         if (outgoingCoroutine != null)
         {
             StopCoroutine(outgoingCoroutine);
@@ -851,7 +869,7 @@ public class AudioTrack : MonoBehaviour
 
             // Start fade out, then fade in when complete
             currentState = AudioTrackState.FadingOut;
-            outgoingCoroutine = StartCoroutine(FadeOutThenFadeIn(outgoingSource, clip, volume, pitch,
+            outgoingCoroutine = StartCoroutine(FadeOutThenFadeIn(clip, volume, pitch,
                 spatialBlend, fadeDuration, fadeDuration, fadeTarget, loop, attachTo));
         }
         else
@@ -865,7 +883,7 @@ public class AudioTrack : MonoBehaviour
     private IEnumerator FadeInMain(float duration, FadeTarget fadeTarget, float targetVol, float targetPit)
     {
         float elapsed = 0f;
-        float startVol = mainSource.volume;
+        float startVol = GetVolume(mainSource);
         float startPit = mainSource.pitch;
 
         while (elapsed < duration && mainSource != null)
@@ -881,7 +899,7 @@ public class AudioTrack : MonoBehaviour
             float t = elapsed / duration;
 
             if (fadeTarget == FadeTarget.FadeVolume || fadeTarget == FadeTarget.FadeBoth)
-                mainSource.volume = Mathf.Lerp(startVol, targetVol, t);
+                SetVolume(mainSource, Mathf.Lerp(startVol, targetVol, t));
 
             if (fadeTarget == FadeTarget.FadePitch || fadeTarget == FadeTarget.FadeBoth)
                 mainSource.pitch = Mathf.Lerp(startPit, targetPit, t);
@@ -893,7 +911,7 @@ public class AudioTrack : MonoBehaviour
         if (!stopRequested && mainSource != null && mainCoroutine != null)
         {
             if (fadeTarget == FadeTarget.FadeVolume || fadeTarget == FadeTarget.FadeBoth)
-                mainSource.volume = targetVol;
+                SetVolume(mainSource, targetVol);
             if (fadeTarget == FadeTarget.FadePitch || fadeTarget == FadeTarget.FadeBoth)
                 mainSource.pitch = targetPit;
 
@@ -909,7 +927,7 @@ public class AudioTrack : MonoBehaviour
     private IEnumerator FadeInCue(float duration, FadeTarget fadeTarget, float targetVol, float targetPit)
     {
         float elapsed = 0f;
-        float startVol = cueSource.volume;
+        float startVol = GetVolume(cueSource);
         float startPit = cueSource.pitch;
         
         while (elapsed < duration && cueSource != null)
@@ -918,7 +936,7 @@ public class AudioTrack : MonoBehaviour
             float t = elapsed / duration;
             
             if (fadeTarget == FadeTarget.FadeVolume || fadeTarget == FadeTarget.FadeBoth)
-                cueSource.volume = Mathf.Lerp(startVol, targetVol, t);
+                SetVolume(cueSource, Mathf.Lerp(startVol, targetVol, t));
                 
             if (fadeTarget == FadeTarget.FadePitch || fadeTarget == FadeTarget.FadeBoth)
                 cueSource.pitch = Mathf.Lerp(startPit, targetPit, t);
@@ -930,7 +948,7 @@ public class AudioTrack : MonoBehaviour
         if (cueSource != null)
         {
             if (fadeTarget == FadeTarget.FadeVolume || fadeTarget == FadeTarget.FadeBoth)
-                cueSource.volume = targetVol;
+                SetVolume(cueSource, targetVol);
             if (fadeTarget == FadeTarget.FadePitch || fadeTarget == FadeTarget.FadeBoth)
                 cueSource.pitch = targetPit;
                 
@@ -938,6 +956,9 @@ public class AudioTrack : MonoBehaviour
             mainSource = cueSource;
             cueSource = null;
             currentState = AudioTrackState.Playing;
+
+            // Cleared before firing: the queued play may start a new cue coroutine of its own
+            cueCoroutine = null;
 
             // Fire any queued play request now that the transition is complete
             if (pendingPlayAction != null)
@@ -948,87 +969,85 @@ public class AudioTrack : MonoBehaviour
                 pending.Invoke();
             }
         }
-
-        cueCoroutine = null;
+        else
+        {
+            cueCoroutine = null;
+        }
     }
     
-    private IEnumerator FadeOutAndDestroy(AudioSource source, float duration, FadeTarget fadeTarget)
+    // Works on outgoingSource rather than a captured source: a loop cue can swap in the next copy mid-fade.
+    private IEnumerator FadeOutAndDestroy(float duration, FadeTarget fadeTarget)
     {
-        if (source == null) yield break;
+        if (outgoingSource == null) yield break;
         
         float elapsed = 0f;
-        float startVol = source.volume;
-        float startPit = source.pitch;
+        float startVol = GetVolume(outgoingSource);
+        float startPit = outgoingSource.pitch;
         
-        while (elapsed < duration && source != null)
+        while (elapsed < duration && outgoingSource != null)
         {
             elapsed += Time.deltaTime;
             float t = elapsed / duration;
             
             if (fadeTarget == FadeTarget.FadeVolume || fadeTarget == FadeTarget.FadeBoth)
-                source.volume = Mathf.Lerp(startVol, 0f, t);
+                SetVolume(outgoingSource, Mathf.Lerp(startVol, 0f, t));
                 
             if (fadeTarget == FadeTarget.FadePitch || fadeTarget == FadeTarget.FadeBoth)
-                source.pitch = Mathf.Lerp(startPit, 0f, t);
+                outgoingSource.pitch = Mathf.Lerp(startPit, 0f, t);
                 
             yield return null;
         }
         
         // Destroy the source
-        if (source != null)
+        if (outgoingSource != null)
         {
-            source.Stop();
-            Destroy(source.gameObject);
-            
-            // Clear reference if it's our outgoing source
-            if (source == outgoingSource)
-            {
-                outgoingSource = null;
-                outgoingCoroutine = null;
-            }
+            outgoingSource.Stop();
+            Destroy(outgoingSource.gameObject);
+            outgoingSource = null;
         }
+        outgoingCoroutine = null;
     }
     
-    private IEnumerator FadeOutThenFadeIn(AudioSource fadeOutSource, AudioClip newClip, float volume,
-        float pitch, float spatialBlend, float fadeOutDuration, float fadeInDuration, FadeTarget fadeTarget, bool loop, Transform attachTo)
+    private IEnumerator FadeOutThenFadeIn(AudioClip newClip, float volume,
+        float pitch, float spatialBlend, float fadeOutDuration, float fadeInDuration, FadeTarget fadeTarget, LoopSettings loop, Transform attachTo)
     {
         // Pre-create the incoming source as cue (but don't play yet)
         cueSource = CreateAudioSource(attachTo, newClip);
         if (cueSource == null) yield break;
 
         cueSource.clip = newClip;
-        cueSource.loop = loop;
+        ApplyLoop(cueSource, loop);
         ApplyRolloff(cueSource, spatialBlend);
-        cueSource.volume = (fadeTarget == FadeTarget.FadeVolume || fadeTarget == FadeTarget.FadeBoth) ? 0f : volume;
+        SetVolume(cueSource, (fadeTarget == FadeTarget.FadeVolume || fadeTarget == FadeTarget.FadeBoth) ? 0f : volume);
         cueSource.pitch = (fadeTarget == FadeTarget.FadePitch || fadeTarget == FadeTarget.FadeBoth) ? 0f : pitch;
         // Don't play yet - it's waiting as cue
 
         // Phase 1: Fade out the current source
-        if (fadeOutSource != null)
+        if (outgoingSource != null)
         {
             float elapsed = 0f;
-            float startVol = fadeOutSource.volume;
-            float startPit = fadeOutSource.pitch;
+            float startVol = GetVolume(outgoingSource);
+            float startPit = outgoingSource.pitch;
 
-            while (elapsed < fadeOutDuration && fadeOutSource != null)
+            while (elapsed < fadeOutDuration && outgoingSource != null)
             {
                 elapsed += Time.deltaTime;
                 float t = elapsed / fadeOutDuration;
 
                 if (fadeTarget == FadeTarget.FadeVolume || fadeTarget == FadeTarget.FadeBoth)
-                    fadeOutSource.volume = Mathf.Lerp(startVol, 0f, t);
+                    SetVolume(outgoingSource, Mathf.Lerp(startVol, 0f, t));
 
                 if (fadeTarget == FadeTarget.FadePitch || fadeTarget == FadeTarget.FadeBoth)
-                    fadeOutSource.pitch = Mathf.Lerp(startPit, 0f, t);
+                    outgoingSource.pitch = Mathf.Lerp(startPit, 0f, t);
 
                 yield return null;
             }
 
             // Clean up the faded out source
-            if (fadeOutSource != null)
+            if (outgoingSource != null)
             {
-                fadeOutSource.Stop();
-                Destroy(fadeOutSource.gameObject);
+                outgoingSource.Stop();
+                Destroy(outgoingSource.gameObject);
                 outgoingSource = null;
             }
         }
@@ -1044,33 +1063,17 @@ public class AudioTrack : MonoBehaviour
 
             currentState = AudioTrackState.FadingIn;
 
-            // Fade in the now-main source
-            float elapsed2 = 0f;
-            float startVol2 = mainSource.volume;
-            float startPit2 = mainSource.pitch;
-
-            while (elapsed2 < fadeInDuration && mainSource != null)
+            // The rest is an ordinary fade in, so run it as the main coroutine. Anything that interrupts
+            // the main source (play, adjust, pause, stop) then stops it properly.
+            outgoingCoroutine = null;
+            if (fadeInDuration > 0f)
             {
-                elapsed2 += Time.deltaTime;
-                float t = elapsed2 / fadeInDuration;
-
-                if (fadeTarget == FadeTarget.FadeVolume || fadeTarget == FadeTarget.FadeBoth)
-                    mainSource.volume = Mathf.Lerp(startVol2, volume, t);
-
-                if (fadeTarget == FadeTarget.FadePitch || fadeTarget == FadeTarget.FadeBoth)
-                    mainSource.pitch = Mathf.Lerp(startPit2, pitch, t);
-
-                yield return null;
+                mainCoroutine = StartCoroutine(FadeInMain(fadeInDuration, fadeTarget, volume, pitch));
+                yield break;
             }
 
-            // Ensure final values
-            if (mainSource != null)
-            {
-                if (fadeTarget == FadeTarget.FadeVolume || fadeTarget == FadeTarget.FadeBoth)
-                    mainSource.volume = volume;
-                if (fadeTarget == FadeTarget.FadePitch || fadeTarget == FadeTarget.FadeBoth)
-                    mainSource.pitch = pitch;
-            }
+            SetVolume(mainSource, volume);
+            mainSource.pitch = pitch;
         }
 
         currentState = AudioTrackState.Playing;
@@ -1083,7 +1086,7 @@ public class AudioTrack : MonoBehaviour
         if (mainSource == null) yield break;
 
         float elapsed = 0f;
-        float startVol = mainSource.volume;
+        float startVol = GetVolume(mainSource);
         float startPit = mainSource.pitch;
 
         while (elapsed < duration && mainSource != null)
@@ -1092,7 +1095,7 @@ public class AudioTrack : MonoBehaviour
             float t = elapsed / duration;
 
             if (fadeTarget == FadeTarget.FadeVolume || fadeTarget == FadeTarget.FadeBoth)
-                mainSource.volume = Mathf.Lerp(startVol, 0f, t);
+                SetVolume(mainSource, Mathf.Lerp(startVol, 0f, t));
 
             if (fadeTarget == FadeTarget.FadePitch || fadeTarget == FadeTarget.FadeBoth)
                 mainSource.pitch = Mathf.Lerp(startPit, 0f, t);
@@ -1115,7 +1118,7 @@ public class AudioTrack : MonoBehaviour
         if (mainSource == null) yield break;
 
         float elapsed = 0f;
-        float startVol = mainSource.volume;
+        float startVol = GetVolume(mainSource);
         float startPit = mainSource.pitch;
 
         while (elapsed < duration && mainSource != null)
@@ -1124,7 +1127,7 @@ public class AudioTrack : MonoBehaviour
             float t = elapsed / duration;
 
             if (fadeTarget == FadeTarget.FadeVolume || fadeTarget == FadeTarget.FadeBoth)
-                mainSource.volume = Mathf.Lerp(startVol, targetVolume, t);
+                SetVolume(mainSource, Mathf.Lerp(startVol, targetVolume, t));
 
             if (fadeTarget == FadeTarget.FadePitch || fadeTarget == FadeTarget.FadeBoth)
                 mainSource.pitch = Mathf.Lerp(startPit, targetPitch, t);
@@ -1136,7 +1139,7 @@ public class AudioTrack : MonoBehaviour
         if (mainSource != null)
         {
             if (fadeTarget == FadeTarget.FadeVolume || fadeTarget == FadeTarget.FadeBoth)
-                mainSource.volume = targetVolume;
+                SetVolume(mainSource, targetVolume);
             if (fadeTarget == FadeTarget.FadePitch || fadeTarget == FadeTarget.FadeBoth)
                 mainSource.pitch = targetPitch;
 
@@ -1151,64 +1154,31 @@ public class AudioTrack : MonoBehaviour
     {
         stopRequested = false; // Reset flag for this fade operation
         
-        // Collect all active sources and capture their CURRENT VALUES
-        var activeSources = new System.Collections.Generic.List<(AudioSource source, float startVol, float startPit)>();
-
-        if (mainSource != null)
-            activeSources.Add((mainSource, mainSource.volume, mainSource.pitch));
-
-        if (cueSource != null)
-            activeSources.Add((cueSource, cueSource.volume, cueSource.pitch));
-
-        if (outgoingSource != null)
-            activeSources.Add((outgoingSource, outgoingSource.volume, outgoingSource.pitch));
-
-        if (activeSources.Count == 0)
+        if (mainSource == null && cueSource == null && outgoingSource == null)
         {
             currentState = AudioTrackState.Stopped;
             mainCoroutine = null;
             yield break;
         }
 
-        AudioDebug.Log($"[Track] Fading {activeSources.Count} sources to stop over {duration}s");
+        // Capture the CURRENT values, then fade whatever is in each slot - a loop cue can swap in the
+        // next copy of a clip mid-fade.
+        float mainVol = 0f, mainPit = 0f, cueVol = 0f, cuePit = 0f, outVol = 0f, outPit = 0f;
+        if (mainSource != null) { mainVol = GetVolume(mainSource); mainPit = mainSource.pitch; }
+        if (cueSource != null) { cueVol = GetVolume(cueSource); cuePit = cueSource.pitch; }
+        if (outgoingSource != null) { outVol = GetVolume(outgoingSource); outPit = outgoingSource.pitch; }
 
-        // Fade from the captured values - FORCE OVERRIDE every frame
+        AudioDebug.Log($"[Track] Fading all sources to stop over {duration}s");
+
         float elapsed = 0f;
-        while (elapsed < duration)
+        while (elapsed < duration && (mainSource != null || cueSource != null || outgoingSource != null))
         {
             elapsed += Time.deltaTime;
             float t = elapsed / duration;
 
-            for (int i = activeSources.Count - 1; i >= 0; i--)
-            {
-                var (source, startVol, startPit) = activeSources[i];
-
-                if (source == null)
-                {
-                    activeSources.RemoveAt(i);
-                    continue;
-                }
-
-                // FORCE these values every frame - overrides any other coroutines
-                if (fadeTarget == FadeTarget.FadeVolume || fadeTarget == FadeTarget.FadeBoth)
-                {
-                    float targetVol = Mathf.Lerp(startVol, 0f, t);
-                    source.volume = targetVol;
-                    // Force it again to ensure it sticks
-                    source.volume = targetVol;
-                }
-
-                if (fadeTarget == FadeTarget.FadePitch || fadeTarget == FadeTarget.FadeBoth)
-                {
-                    float targetPit = Mathf.Lerp(startPit, 0f, t);
-                    source.pitch = targetPit;
-                    // Force it again to ensure it sticks
-                    source.pitch = targetPit;
-                }
-            }
-
-            if (activeSources.Count == 0)
-                break;
+            FadeTowardsZero(mainSource, mainVol, mainPit, t, fadeTarget);
+            FadeTowardsZero(cueSource, cueVol, cuePit, t, fadeTarget);
+            FadeTowardsZero(outgoingSource, outVol, outPit, t, fadeTarget);
 
             yield return null;
         }
@@ -1218,6 +1188,17 @@ public class AudioTrack : MonoBehaviour
         mainCoroutine = null;
     }
     
+    private static void FadeTowardsZero(AudioSource source, float startVol, float startPit, float t, FadeTarget fadeTarget)
+    {
+        if (source == null) return;
+
+        if (fadeTarget == FadeTarget.FadeVolume || fadeTarget == FadeTarget.FadeBoth)
+            SetVolume(source, Mathf.Lerp(startVol, 0f, t));
+
+        if (fadeTarget == FadeTarget.FadePitch || fadeTarget == FadeTarget.FadeBoth)
+            source.pitch = Mathf.Lerp(startPit, 0f, t);
+    }
+
     /// <summary>
     /// Fade current main source parameters to new target values
     /// Similar to FadeInMain but starts from current values instead of 0
@@ -1227,7 +1208,7 @@ public class AudioTrack : MonoBehaviour
         if (mainSource == null) yield break;
     
         float elapsed = 0f;
-        float startVol = mainSource.volume;
+        float startVol = GetVolume(mainSource);
         float startPit = mainSource.pitch;
     
         AudioDebug.Log($"[Track] Parameter fade starting - From Vol:{startVol:F2}/Pitch:{startPit:F2} To Vol:{targetVol:F2}/Pitch:{targetPit:F2}");
@@ -1245,7 +1226,7 @@ public class AudioTrack : MonoBehaviour
             float t = elapsed / duration;
 
             if (fadeTarget == FadeTarget.FadeVolume || fadeTarget == FadeTarget.FadeBoth)
-                mainSource.volume = Mathf.Lerp(startVol, targetVol, t);
+                SetVolume(mainSource, Mathf.Lerp(startVol, targetVol, t));
 
             if (fadeTarget == FadeTarget.FadePitch || fadeTarget == FadeTarget.FadeBoth)
                 mainSource.pitch = Mathf.Lerp(startPit, targetPit, t);
@@ -1257,7 +1238,7 @@ public class AudioTrack : MonoBehaviour
         if (!stopRequested && mainSource != null)
         {
             if (fadeTarget == FadeTarget.FadeVolume || fadeTarget == FadeTarget.FadeBoth)
-                mainSource.volume = targetVol;
+                SetVolume(mainSource, targetVol);
             if (fadeTarget == FadeTarget.FadePitch || fadeTarget == FadeTarget.FadeBoth)
                 mainSource.pitch = targetPit;
 
@@ -1272,6 +1253,66 @@ public class AudioTrack : MonoBehaviour
         mainCoroutine = null;
     }
      
+    // ==================== LOOP CUE ====================
+    #region LOOP CUE
+
+    // Every music track. Dialogue is one-shot speech, so it always loops the normal way (if at all).
+    private bool SupportsLoopCue => trackType != AudioTrackType.Dialogue;
+
+    private void ApplyLoop(AudioSource source, LoopSettings settings)
+    {
+        if (settings.UsesCue)
+            source.gameObject.AddComponent<AudioLoopCue>().Initialise(this, settings);
+        else
+            source.loop = settings.loop;
+    }
+
+    private static void SetLooping(AudioSource source, bool loop)
+    {
+        if (source.TryGetComponent(out AudioLoopCue cue)) cue.Looping = loop;
+        else source.loop = loop;
+    }
+
+    /// <summary>
+    /// Whether a source is meant to loop. Use instead of AudioSource.loop, which is off for sources
+    /// that loop from a cue.
+    /// </summary>
+    public static bool IsSourceLooping(AudioSource source)
+        => source.TryGetComponent(out AudioLoopCue cue) ? cue.Looping : source.loop;
+
+    /// <summary>The volume the track has set on a source, without any loop overlap fade.</summary>
+    public static float GetVolume(AudioSource source)
+        => source.TryGetComponent(out AudioLoopCue cue) ? cue.Volume : source.volume;
+
+    private static void SetVolume(AudioSource source, float volume)
+    {
+        if (source.TryGetComponent(out AudioLoopCue cue)) cue.Volume = volume;
+        else source.volume = volume;
+    }
+
+    /// <summary>Creates another source for the clip a source is playing. Called by AudioLoopCue.</summary>
+    internal AudioSource CreateLoopCopy(AudioSource source)
+    {
+        AudioSource copy = CreateAudioSource(source.transform.parent, source.clip);
+        if (copy == null) return null;
+
+        copy.clip = source.clip;
+        copy.loop = false;
+        copy.pitch = source.pitch;
+        return copy;
+    }
+
+    /// <summary>Puts the next loop copy in whichever slot the old one held. Called by AudioLoopCue.</summary>
+    internal void ReplaceSource(AudioSource oldSource, AudioSource newSource)
+    {
+        if (mainSource == oldSource) mainSource = newSource;
+        else if (cueSource == oldSource) cueSource = newSource;
+        else if (outgoingSource == oldSource) outgoingSource = newSource;
+        AudioDebug.Log($"[Track] Loop cue - next copy of {newSource.clip.name} started");
+    }
+
+    #endregion
+
     // ==================== HELPER METHODS ====================
     #region HELPER METHODS
 
@@ -1373,7 +1414,7 @@ public class AudioTrack : MonoBehaviour
     {
         // Only check when we have a main source that's supposed to be playing
         if (mainSource != null && currentState == AudioTrackState.Playing && 
-            mainSource.clip != null && !mainSource.loop)
+            mainSource.clip != null && !IsSourceLooping(mainSource))
         {
             // Check if non-looped audio has finished
             if (!mainSource.isPlaying || mainSource.time >= mainSource.clip.length - 0.01f)
@@ -1392,6 +1433,7 @@ public class AudioTrack : MonoBehaviour
 
     public AudioTrackState CurrentState => currentState;
     public bool IsPlaying => mainSource != null && mainSource.isPlaying;
+    public bool IsPaused => currentState == AudioTrackState.Paused;
     public bool IsCrossfading => currentState == AudioTrackState.Crossfading;
 
     #endregion

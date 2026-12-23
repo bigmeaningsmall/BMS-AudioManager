@@ -348,19 +348,21 @@ public class AudioManager : MonoBehaviour
         string eventName = "",
         AudioClip directClip = null,
         float minDistance = 1f,
-        float maxDistance = 500f)
+        float maxDistance = 500f,
+        float loopCue = 0f,
+        bool loopCueFade = false)
     {
         // Cancel any existing delayed coroutine for this track type
         CancelDelayedTrack(trackType);
 
         if (delay <= 0f)
         {
-            PlayTrackImmediate(trackType, attachTo, trackNumber, trackName, volume, pitch, spatialBlend, fadeType, fadeDuration, fadeTarget, loop, eventName, directClip, minDistance, maxDistance);
+            PlayTrackImmediate(trackType, attachTo, trackNumber, trackName, volume, pitch, spatialBlend, fadeType, fadeDuration, fadeTarget, loop, eventName, directClip, minDistance, maxDistance, loopCue, loopCueFade);
         }
         else
         {
             // Store the coroutine reference so we can cancel it later
-            Coroutine delayedCoroutine = StartCoroutine(PlayTrackDelayed(delay, trackType, attachTo, trackNumber, trackName, volume, pitch, spatialBlend, fadeType, fadeDuration, fadeTarget, loop, eventName, directClip, minDistance, maxDistance));
+            Coroutine delayedCoroutine = StartCoroutine(PlayTrackDelayed(delay, trackType, attachTo, trackNumber, trackName, volume, pitch, spatialBlend, fadeType, fadeDuration, fadeTarget, loop, eventName, directClip, minDistance, maxDistance, loopCue, loopCueFade));
             delayedCoroutines[trackType] = delayedCoroutine;
         }
     }
@@ -381,7 +383,7 @@ public class AudioManager : MonoBehaviour
             AudioDebug.Log($"[AudioManager] No delayed {trackType} event to cancel"); // Add this line too
         }
     }
-    private void PlayTrackImmediate(AudioTrackType trackType, Transform attachTo, int trackNumber, string trackName, float volume, float pitch, float spatialBlend, FadeType fadeType, float fadeDuration, FadeTarget fadeTarget, bool loop, string eventName, AudioClip directClip = null, float minDistance = 1f, float maxDistance = 500f)
+    private void PlayTrackImmediate(AudioTrackType trackType, Transform attachTo, int trackNumber, string trackName, float volume, float pitch, float spatialBlend, FadeType fadeType, float fadeDuration, FadeTarget fadeTarget, bool loop, string eventName, AudioClip directClip = null, float minDistance = 1f, float maxDistance = 500f, float loopCue = 0f, bool loopCueFade = false)
     {
         AudioTrack targetTrack = GetTrackByType(trackType);
         if (targetTrack == null)
@@ -392,14 +394,14 @@ public class AudioManager : MonoBehaviour
 
         // CALL THE TRACK METHOD
         // This will handle the actual playing of the track
-        targetTrack.Play(trackNumber, trackName, volume, pitch, spatialBlend, fadeType, fadeDuration, fadeTarget, loop, attachTo, directClip, minDistance, maxDistance);
+        targetTrack.Play(trackNumber, trackName, volume, pitch, spatialBlend, fadeType, fadeDuration, fadeTarget, loop, attachTo, directClip, minDistance, maxDistance, loopCue, loopCueFade);
         
         // Set parameters for the track -- parameters are updated in LateUpdate when fading 
         AudioTrackParamters newParams = new AudioTrackParamters(targetTrack.currentState, attachTo, trackNumber, trackName, volume, pitch, spatialBlend, loop, 0f, 0f, 0f, eventName);
         SetTrackParameters(trackType, newParams);
     }
     
-    private IEnumerator PlayTrackDelayed(float delay, AudioTrackType trackType, Transform attachTo, int trackNumber, string trackName, float volume, float pitch, float spatialBlend, FadeType fadeType, float fadeDuration, FadeTarget fadeTarget, bool loop, string eventName, AudioClip directClip = null, float minDistance = 1f, float maxDistance = 500f)
+    private IEnumerator PlayTrackDelayed(float delay, AudioTrackType trackType, Transform attachTo, int trackNumber, string trackName, float volume, float pitch, float spatialBlend, FadeType fadeType, float fadeDuration, FadeTarget fadeTarget, bool loop, string eventName, AudioClip directClip = null, float minDistance = 1f, float maxDistance = 500f, float loopCue = 0f, bool loopCueFade = false)
     {
         AudioDebug.Log($"[AudioManager] Delaying {trackType} track for {delay}s");
         yield return new WaitForSeconds(delay);
@@ -408,7 +410,7 @@ public class AudioManager : MonoBehaviour
         delayedCoroutines.Remove(trackType);
 
         AudioDebug.Log($"[AudioManager] Executing delayed {trackType} track");
-        PlayTrackImmediate(trackType, attachTo, trackNumber, trackName, volume, pitch, spatialBlend, fadeType, fadeDuration, fadeTarget, loop, eventName, directClip, minDistance, maxDistance);
+        PlayTrackImmediate(trackType, attachTo, trackNumber, trackName, volume, pitch, spatialBlend, fadeType, fadeDuration, fadeTarget, loop, eventName, directClip, minDistance, maxDistance, loopCue, loopCueFade);
     }
 
 
@@ -1070,10 +1072,10 @@ public class AudioManager : MonoBehaviour
         {
             trackParams.trackState = track.currentState;
             trackParams.attachedTo = currentSource.transform.parent;
-            trackParams.volume = currentSource.volume;
+            trackParams.volume = AudioTrack.GetVolume(currentSource);
             trackParams.pitch = currentSource.pitch;
             trackParams.spatialBlend = currentSource.spatialBlend;
-            trackParams.loop = currentSource.loop;
+            trackParams.loop = AudioTrack.IsSourceLooping(currentSource);
             trackParams.trackName = currentSource.clip != null ? currentSource.clip.name : "No Clip";
         
             // Remove "(Clone)" from the track name if it exists

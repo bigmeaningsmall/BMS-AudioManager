@@ -6,9 +6,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Readiness fixes for dropping the package into new projects. No API changes.
+Loop cues for the music tracks, plus readiness fixes for dropping the package into new projects.
+
+### Added
+- **Loop Cue (BGM, Ambient, Aux1, Aux2).** `SoundDefinition.loopCue` starts the looped copy that many seconds
+  before the end of the clip, so the ending overlaps the new beginning. `0` loops as before. `loopCueFade`
+  crossfades the overlap, for audio that ends abruptly. Copies are scheduled on the audio clock.
+- The AudioTrack inspector shows the loop tail and the cue position, with a **Skip to Loop Cue** button.
+
+### API
+- The `AudioEventManager.PlayTrack` delegate and `AudioTrack.Play` have two new trailing parameters, `loopCue`
+  and `loopCueFade`. Calls are unaffected; your own methods *subscribed* to `PlayTrack` need them added.
 
 ### Fixed
+- Playing another track while a FadeInOut was still fading in marked the crossfade as finished too early, so
+  the next request could cut it off.
+- Adjusting volume while a FadeInOut was still fading in no longer gets overridden by the fade in.
+- Pausing during a FadeInOut's fade out no longer leaves the track silent after resuming.
 - **Projects without `com.unity.splines` no longer fail to compile.** The spline scripts are in their own
   assembly (`BMS.AudioManager.Splines`) that only builds when the Splines package is installed.
 - **Compiles on Unity 6.3.** `FindObjectsByType<T>()` with no arguments only exists from Unity 6.4, so on 6.3

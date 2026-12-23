@@ -20,6 +20,8 @@ MonoBehaviour:
   pitch: 1
   loop: 1
   spatialBlend: 0
+  loopCue: 8
+  loopCueFade: 0
   fadeType: 0
   fadeDuration: 0.5
   fadeTarget: 3
