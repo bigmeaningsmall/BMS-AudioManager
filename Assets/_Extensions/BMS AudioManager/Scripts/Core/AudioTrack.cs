@@ -1329,6 +1329,12 @@ public class AudioTrack : MonoBehaviour
     // A level that started later than this (plus one audio buffer) is out of time, so it is scheduled again.
     private const double SWITCH_TOLERANCE = 0.01;
     private const int MAX_SWITCH_ATTEMPTS = 3;
+    // A switch waiting for a beat or bar line is scheduled once it is this close (seconds).
+    private const double SWITCH_WINDOW = 1.0;
+    // Fades are volume steps per frame, so anything shorter can't reliably finish on a line.
+    private const float MIN_ALIGNED_FADE = 0.1f;
+    // Finish just ahead of the line, so its downbeat is at full volume even when a frame runs late.
+    private const float ALIGN_EARLY = 0.02f;
 
     private IntensitySet intensitySet;
     private Transform intensityAttachTo;
@@ -1341,6 +1347,8 @@ public class AudioTrack : MonoBehaviour
     private int readyLevel;
     private double readyStart;          // dsp time it starts
     private double readyPosition;       // clip time (seconds) it starts from
+    private float readyFade;            // its crossfade
+    private float readyRequest;         // the fade asked for when it was scheduled
     private int switchAttempts;
     private readonly PlaybackClock mainClock = new PlaybackClock();
 
@@ -1349,6 +1357,9 @@ public class AudioTrack : MonoBehaviour
 
     /// <summary>The intensity level playing or being switched to, or -1 when no set is playing.</summary>
     public int IntensityLevel => targetLevel;
+
+    /// <summary>True while a level change is waiting to start, e.g. for the next bar.</summary>
+    public bool IntensityWaiting => targetLevel != playingLevel;
 
     /// <summary>
     /// Start an intensity set at a level, using that level's own fade settings. If the set is already
@@ -1389,6 +1400,7 @@ public class AudioTrack : MonoBehaviour
     /// <summary>
     /// Crossfade to another level of the playing set, at the same position in the music. If the track is
     /// busy (fading, crossfading, paused) it switches as soon as it is free; the latest request wins.
+    /// The set's switchOn can make it wait for a beat or bar line.
     /// </summary>
     /// <param name="level">Clamped to the levels in the set.</param>
     /// <param name="fadeDuration">Seconds, or negative to use the set's own.</param>
@@ -1440,8 +1452,9 @@ public class AudioTrack : MonoBehaviour
             return;
         }
 
-        // The track looped, changed speed, or a different level was asked for: line up again
-        if (readyFrom != mainSource || readyLevel != targetLevel || !Mathf.Approximately(readySource.pitch, mainSource.pitch))
+        // The track looped, changed speed, or something different was asked for: line up again
+        if (readyFrom != mainSource || readyLevel != targetLevel || readyRequest != switchFade ||
+            !Mathf.Approximately(readySource.pitch, mainSource.pitch))
         {
             CancelReady();
             return;
@@ -1460,7 +1473,7 @@ public class AudioTrack : MonoBehaviour
             return;
         }
 
-        CommitSwitch();
+        CommitSwitch((float)sinceStart);
     }
 
     /// <summary>Schedules the target level, silent, to start in time with the main source.</summary>
@@ -1478,13 +1491,27 @@ public class AudioTrack : MonoBehaviour
         double now = AudioSettings.dspTime;
         double position = mainClock.Position;
         double loopPoint = looping && mainSource.TryGetComponent(out AudioLoopCue cue) ? cue.CueTime : mainSource.clip.length;
-        if (loopPoint - position < (SWITCH_LEAD + SWITCH_LOOP_MARGIN) * pitch) return;
+        double start = position + SWITCH_LEAD * pitch;
+        float fade = switchFade;
+
+        double grid = intensitySet.SwitchGrid;
+        if (grid > 0)
+        {
+            // Count back from the line the crossfade should finish on
+            fade = Mathf.Max(fade, MIN_ALIGNED_FADE);
+            if (loopPoint < grid * 2) fade = Mathf.Min(fade, (float)(grid * 0.5 / pitch)); // one-bar loops: stay clear of the loop point
+            start = intensitySet.NextSwitchPoint(start + fade * pitch, loopPoint) - fade * pitch;
+        }
+
+        if (start > loopPoint - SWITCH_LOOP_MARGIN * pitch) return;
+        double wait = (start - position) / pitch;
+        if (wait > SWITCH_WINDOW) return;
 
         // Levels should match in length; when one is shorter, use the same point in its own loop
         LoopSettings loop = IntensityLoop(def, looping);
         double period = clip.length - (looping ? Mathf.Min(loop.cueSeconds, clip.length * 0.5f) : 0f);
-        readyPosition = (position + SWITCH_LEAD * pitch) % period;
-        readyStart = now + SWITCH_LEAD;
+        readyPosition = start % period;
+        readyStart = now + wait;
 
         AudioSource source = CreateAudioSource(mainSource.transform.parent, clip);
         if (source == null) return;
@@ -1503,10 +1530,12 @@ public class AudioTrack : MonoBehaviour
         readySource = source;
         readyFrom = mainSource;
         readyLevel = targetLevel;
+        readyFade = fade;
+        readyRequest = switchFade;
     }
 
     /// <summary>The target level is playing in time: crossfade to it like any other track.</summary>
-    private void CommitSwitch()
+    private void CommitSwitch(float sinceStart)
     {
         SoundDefinition from = intensitySet.GetLevel(playingLevel);
         SoundDefinition to = intensitySet.GetLevel(readyLevel);
@@ -1527,8 +1556,11 @@ public class AudioTrack : MonoBehaviour
 
         ApplyLoop(cueSource, loop);
         currentState = AudioTrackState.Crossfading;
-        outgoingCoroutine = StartCoroutine(FadeOutAndDestroy(switchFade, FadeTarget.FadeVolume));
-        cueCoroutine = StartCoroutine(FadeInCue(switchFade, FadeTarget.FadeVolume, targetVolume, pitch));
+
+        // This frame is a little after the scheduled start. Take that off the fade so it still ends in time.
+        float fade = intensitySet.SwitchGrid > 0 ? Mathf.Max(readyFade - ALIGN_EARLY - sinceStart, 0f) : readyFade;
+        outgoingCoroutine = StartCoroutine(FadeOutAndDestroy(fade, FadeTarget.FadeVolume));
+        cueCoroutine = StartCoroutine(FadeInCue(fade, FadeTarget.FadeVolume, targetVolume, pitch));
         AudioDebug.Log($"[Track] Intensity level {playingLevel} started in time");
     }
 

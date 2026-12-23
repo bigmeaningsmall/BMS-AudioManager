@@ -619,6 +619,13 @@ public class AudioManager : MonoBehaviour
         return track != null ? track.IntensityLevel : -1;
     }
 
+    /// <summary>True while a level change on a track is waiting to start, e.g. for the next bar.</summary>
+    public bool IsIntensityWaiting(AudioTrackType trackType)
+    {
+        AudioTrack track = GetTrackByType(trackType);
+        return track != null && track.IntensityWaiting;
+    }
+
     //override UpdateTrack methods for different parameters // todo implement this in the future
     public void AdjustTrack(AudioTrackType trackType, Transform attachTo)
     {

@@ -104,6 +104,23 @@ playing, the **AudioTrack** inspector shows a button per level so you can try th
 
 `SoundDefinitions-User/Granular Intensity Set` is an example.
 
+#### Switching on the beat or bar
+
+| Field | What it does |
+|---|---|
+| **Switch On** | **Immediately** starts the fade straight away. **Next Beat** / **Next Bar** time it to *finish* on a beat or bar line, so the new level's downbeat is at full volume |
+| **Tempo** | Beats per minute of the music |
+| **Beats Per Bar** | Beats in a bar, counted at that tempo |
+| **First Beat** | Seconds into the clip where bar 1 starts. `0` unless there is silence or a pickup first |
+
+The looped part (clip length minus loop cue) has to be a whole number of bars. The inspector tells you how many it is,
+or suggests a loop cue when it isn't.
+
+The longest wait is about one bar plus the fade. For quick reactions use a short fade, or Next Beat.
+
+**To try it:** add **IntensityTest** to an object in a scene with an AudioManager, assign
+`Rhythm Test Set/Rhythm Test Set` (120 BPM, 4 bars plus a tail) and press Play. It shows the bar and beat, and a button per level.
+
 ### Collision / Trigger Zone Setup
 
 | Field | What it does |

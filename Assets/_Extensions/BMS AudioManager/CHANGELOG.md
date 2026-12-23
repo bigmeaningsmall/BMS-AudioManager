@@ -16,6 +16,9 @@ Loop cues and synced intensity levels for the music tracks, plus readiness fixes
 - **Intensity Sets.** An `IntensitySet` asset lists versions of the same piece, calmest first.
   `AudioEvent.PlayIntensity(set)` starts it and `AudioEvent.SetIntensity(track, level)` crossfades to another
   level at the same position in the music. The AudioTrack inspector has a button per level while a set plays.
+- **Beat and bar-aligned switching.** An Intensity Set's **Switch On** can be Next Beat or Next Bar, using its tempo
+  and beats per bar. The crossfade is timed to finish on the line. Its inspector checks the loop is whole bars.
+- `Rhythm Test Set` and the `IntensityTest` example component for trying it out.
 
 ### Changed
 - Loop cue timing no longer relies on a single position reading, which for streamed clips can be about 20 ms

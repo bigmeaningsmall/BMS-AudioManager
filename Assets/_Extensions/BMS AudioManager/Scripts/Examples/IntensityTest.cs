@@ -2,7 +2,8 @@ using UnityEngine;
 
 /// <summary>
 /// Try out an Intensity Set in Play mode. Add this to any object in a scene with an AudioManager,
-/// assign a set and press Play. Buttons appear in the top-right of the Game view.
+/// assign a set and press Play. Buttons appear in the top-right of the Game view: yellow is a level waiting for
+/// its beat or bar, green is one that has started.
 /// </summary>
 public class IntensityTest : MonoBehaviour
 {
@@ -20,6 +21,14 @@ public class IntensityTest : MonoBehaviour
         if (playOnStart) AudioEvent.PlayIntensity(set);
     }
 
+    // Counted from the tempo and first beat set on the Intensity Set
+    private string BarAndBeat()
+    {
+        double time = AudioManager.Instance.GetTrackParameters(Track).clipProgress - set.firstBeat;
+        int beat = Mathf.Max(0, (int)(time / set.BeatSeconds));
+        return $"Bar {beat / set.beatsPerBar + 1}  Beat {beat % set.beatsPerBar + 1}   (switch: {set.switchOn})";
+    }
+
     private void OnGUI()
     {
         if (AudioManager.Instance == null || set == null || set.GetLevel(0) == null) return;
@@ -29,10 +38,12 @@ public class IntensityTest : MonoBehaviour
         GUILayout.BeginArea(new Rect(Screen.width - 270, 10, 260, Screen.height - 20));
         GUILayout.Label(current < 0 ? $"{set.name}: stopped" : $"{set.name}: level {current}");
 
+        if (current >= 0) GUILayout.Label(BarAndBeat());
+
         for (int i = 0; i < set.LevelCount; i++)
         {
             if (set.GetLevel(i) == null) continue;
-            GUI.color = i == current ? Color.green : Color.white;
+            GUI.color = i != current ? Color.white : AudioManager.Instance.IsIntensityWaiting(Track) ? Color.yellow : Color.green;
             if (!GUILayout.Button($"{i}: {set.GetLevel(i).name}")) continue;
 
             if (current < 0) AudioEvent.PlayIntensity(set, i);

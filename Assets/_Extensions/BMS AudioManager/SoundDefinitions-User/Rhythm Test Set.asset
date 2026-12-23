@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1d1cac0ace79433488cb232be8fe4794, type: 3}
+  m_Name: Rhythm Test Set
+  m_EditorClassIdentifier: Assembly-CSharp::IntensitySet
+  levels:
+  - {fileID: 11400000, guid: 61b434601d1847bf986401f4ca9d4871, type: 2}
+  - {fileID: 11400000, guid: 5aa7cf4d867741c4be60332e2bc9afc1, type: 2}
+  - {fileID: 11400000, guid: 3ab36f22c5bb4ed6b5d2bdf92bec05ee, type: 2}
+  fadeDuration: 0.5
+  switchOn: 2
+  tempo: 120
+  beatsPerBar: 4
+  firstBeat: 0

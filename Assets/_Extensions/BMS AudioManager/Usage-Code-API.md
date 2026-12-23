@@ -127,8 +127,13 @@ AudioEvent.SetIntensity(AudioTrackType.Ambient, 0, 5f);
 
 // The level playing or being switched to, -1 when no set is playing
 int level = AudioManager.Instance.GetIntensity(AudioTrackType.Ambient);
+
+// True while a change is waiting to start, e.g. for the next bar
+bool waiting = AudioManager.Instance.IsIntensityWaiting(AudioTrackType.Ambient);
 ```
 
+- The set's **Switch On** decides whether a change starts immediately or lands on the next beat or bar. The code is the same - see
+  [Switching on the beat or bar](Usage-Editor-Inspector.md#switching-on-the-beat-or-bar).
 - Asking for the current level does nothing, so `SetIntensity` is safe to call every frame.
 - If the track is fading, crossfading or paused, the switch happens once that finishes. The latest request wins.
 - Stop, pause and adjust the channel as usual. Playing anything else on it ends the set.
