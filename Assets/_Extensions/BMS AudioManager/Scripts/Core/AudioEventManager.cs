@@ -40,6 +40,8 @@ public static class AudioEventManager
     public delegate void AudioEvent_PauseAudio_Track(AudioTrackType trackType, float fadeDuration, FadeTarget fadeTarget, float delay, string eventName);
     public delegate void AudioEvent_AdjustAudio_Track(AudioTrackType trackType, float volume, float pitch, float spatialBlend, float fadeDuration, FadeTarget fadeTarget, bool loop, float delay, Transform attachTo, string eventName);
 
+    public delegate void AudioEvent_PlayIntensity(AudioTrackType trackType, IntensitySet set, int level, Transform attachTo);
+    public delegate void AudioEvent_SetIntensity(AudioTrackType trackType, int level, float fadeDuration);
     
     // Define a delegate for audio events - SFX
 
@@ -58,6 +60,10 @@ public static class AudioEventManager
     public static AudioEvent_PauseAudio_Track PauseTrack;
     // updating ambient music
     public static AudioEvent_AdjustAudio_Track AdjustTrack;
+    // starting an intensity set
+    public static AudioEvent_PlayIntensity PlayIntensity;
+    // changing the level of the intensity set that is playing
+    public static AudioEvent_SetIntensity SetIntensity;
     
     
     // --- Events --- SFX - OneShots

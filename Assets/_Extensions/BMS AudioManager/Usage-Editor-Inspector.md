@@ -93,6 +93,17 @@ sound is played.
 > With **variations**, the same cue is used for every clip, measured from that clip's own end.
 > Loop cues work on **BGM**, **Ambient**, **Aux1** and **Aux2**. **Dialogue** and SFX ignore them.
 
+### Intensity Sets - Calm and Intense Versions of a Piece
+
+Create one with **Create → BMS AudioManager → Intensity Set**, add a Sound Definition per level (calmest first)
+and set the **Fade Duration** between levels. The inspector warns when a level's length or loop cue doesn't
+match level 0, as those levels won't line up.
+
+Sets are started and changed from code - see [Intensity Sets](Usage-Code-API.md#intensity-sets). While one is
+playing, the **AudioTrack** inspector shows a button per level so you can try the switches by hand.
+
+`SoundDefinitions-User/Granular Intensity Set` is an example.
+
 ### Collision / Trigger Zone Setup
 
 | Field | What it does |

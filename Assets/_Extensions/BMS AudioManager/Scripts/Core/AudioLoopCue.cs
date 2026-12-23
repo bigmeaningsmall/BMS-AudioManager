@@ -36,7 +36,9 @@ public class AudioLoopCue : MonoBehaviour
     // keeps the loop on time through a frame hitch.
     private const double LOOKAHEAD = 1.5;
     // Only move an already scheduled start when it is out by more than this (seconds).
-    private const double RESCHEDULE_THRESHOLD = 0.03;
+    private const double RESCHEDULE_THRESHOLD = 0.004;
+    // Leave the start alone once it is this close - too late to move it reliably.
+    private const double RESCHEDULE_CUTOFF = 0.1;
     // Below this pitch the clip is effectively not advancing (e.g. the start of a pitch fade).
     private const float MIN_PITCH = 0.01f;
 
@@ -47,6 +49,7 @@ public class AudioLoopCue : MonoBehaviour
 
     private AudioSource next;       // next copy, scheduled but not yet at its start time
     private double nextStart;       // dsp time 'next' starts
+    private readonly PlaybackClock clock = new PlaybackClock();
     private AudioSource tail;       // previous copy, playing out its ending
     private float tailOverlap;      // clip seconds the tail had left when this copy took over
     private float gain = 1f;        // overlap fade-in applied on top of the track's volume
@@ -103,6 +106,7 @@ public class AudioLoopCue : MonoBehaviour
         paused = track.IsPaused;
         if (paused) startTime = -1;
         if (source.isPlaying) hasPlayed = true;
+        clock.Sample(source);
         UpdateTail();
 
         if (paused || !Looping || !hasPlayed)
@@ -157,7 +161,7 @@ public class AudioLoopCue : MonoBehaviour
             CancelNext();
             return;
         }
-        else if (System.Math.Abs(cueAt - nextStart) > RESCHEDULE_THRESHOLD)
+        else if (System.Math.Abs(cueAt - nextStart) > RESCHEDULE_THRESHOLD && nextStart - AudioSettings.dspTime > RESCHEDULE_CUTOFF)
         {
             nextStart = System.Math.Max(cueAt, AudioSettings.dspTime);
             next.SetScheduledStartTime(nextStart);
@@ -172,11 +176,10 @@ public class AudioLoopCue : MonoBehaviour
         AudioClip clip = source.clip;
         double now = AudioSettings.dspTime;
         double cuePosition = (double)clip.samples / clip.frequency - EffectiveCue;
-        double position = (double)source.timeSamples / clip.frequency;
-        double measured = now + (cuePosition - position) / source.pitch;
+        double measured = now + (cuePosition - clock.Position) / source.pitch;
 
-        // timeSamples and dspTime only move once per audio buffer. When the exact start is known, use
-        // it so repeated loops don't drift; it stops matching after a pause, seek or pitch change.
+        // When the exact start is known, use it so repeated loops can't drift. It stops matching after a
+        // pause, seek or pitch change.
         if (startTime >= 0)
         {
             double exact = startTime + cuePosition / startPitch;

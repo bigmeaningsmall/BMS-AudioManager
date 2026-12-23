@@ -75,6 +75,44 @@ public static class AudioEvent
             fadeType, fadeDuration, fadeTarget, loop, delay, attachTo, eventName, def.GetRandomClip(), def.minDistance, def.maxDistance, def.loopCue, def.loopCueFade);
     }
 
+    // ==================== INTENSITY ====================
+
+    /// <summary>
+    /// Play an Intensity Set on the channel its first level belongs to. If that set is already playing
+    /// this only changes the level. Stop, pause and adjust it like any other track.
+    /// </summary>
+    public static void PlayIntensity(IntensitySet set, int level = 0, Transform attachTo = null)
+    {
+        SoundDefinition first = set != null ? set.GetLevel(0) : null;
+        if (first == null) { AudioDebug.LogUsageWarning("[AudioEvent] PlayIntensity needs an Intensity Set with a sound in level 0."); return; }
+        PlayIntensity(first.TrackType, set, level, attachTo);
+    }
+
+    /// <summary>
+    /// Play an Intensity Set on an explicit channel.
+    /// </summary>
+    public static void PlayIntensity(AudioTrackType trackType, IntensitySet set, int level = 0, Transform attachTo = null)
+    {
+        if (AudioEventManager.PlayIntensity == null) { AudioDebug.LogUsageWarning("[AudioEvent] PlayIntensity - no AudioManager in scene yet."); return; }
+        AudioEventManager.PlayIntensity(trackType, set, level, attachTo);
+    }
+
+    /// <summary>
+    /// Crossfade the Intensity Set playing on a channel to another level, at the same position in the
+    /// music. Safe to call every frame: asking for the current level does nothing.
+    /// </summary>
+    public static void SetIntensity(AudioTrackType trackType, int level)
+        => SetIntensity(trackType, level, -1f);
+
+    /// <summary>
+    /// Change intensity level with a fade-duration override.
+    /// </summary>
+    public static void SetIntensity(AudioTrackType trackType, int level, float fadeDuration)
+    {
+        if (AudioEventManager.SetIntensity == null) { AudioDebug.LogUsageWarning("[AudioEvent] SetIntensity - no AudioManager in scene yet."); return; }
+        AudioEventManager.SetIntensity(trackType, level, fadeDuration);
+    }
+
     // ==================== STOP TRACK OVERLOADS ====================
     
     /// <summary>

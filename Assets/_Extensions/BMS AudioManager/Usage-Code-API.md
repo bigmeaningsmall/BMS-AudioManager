@@ -105,6 +105,38 @@ AudioEvent.AdjustTrack(AudioTrackType.BGM, 0.5f, 1.2f, 2f);
 
 ---
 
+### Intensity Sets
+
+An **IntensitySet** asset holds versions of the same piece, calmest first. Changing level crossfades to the
+other version at the same position in the music. Your game decides *when* to change.
+
+```csharp
+[SerializeField] private IntensitySet explorationMusic;
+
+// Start at level 0, on the channel level 0's definition belongs to
+AudioEvent.PlayIntensity(explorationMusic);
+
+// Start at a level / attached to a transform / on an explicit channel
+AudioEvent.PlayIntensity(explorationMusic, 1);
+AudioEvent.PlayIntensity(explorationMusic, 0, transform);
+AudioEvent.PlayIntensity(AudioTrackType.Aux1, explorationMusic);
+
+// Change level, using the set's fade - or your own (seconds)
+AudioEvent.SetIntensity(AudioTrackType.Ambient, 2);
+AudioEvent.SetIntensity(AudioTrackType.Ambient, 0, 5f);
+
+// The level playing or being switched to, -1 when no set is playing
+int level = AudioManager.Instance.GetIntensity(AudioTrackType.Ambient);
+```
+
+- Asking for the current level does nothing, so `SetIntensity` is safe to call every frame.
+- If the track is fading, crossfading or paused, the switch happens once that finishes. The latest request wins.
+- Stop, pause and adjust the channel as usual. Playing anything else on it ends the set.
+- A level switch keeps the current pitch, and any volume change made with `AdjustTrack`.
+- Levels should have the same length, tempo and loop cue.
+
+---
+
 ### Play SFX
 
 A SoundDefinition carries the variation parameters itself, so a single `PlaySFX(def)` is usually all
@@ -328,6 +360,24 @@ void EndDialogue()
 // Set the combat definition's fadeType to Crossfade and its fadeDuration on the asset;
 // then the transition style/timing is intrinsic to the sound.
 void EnterCombat() => AudioEvent.PlayTrack(combatTheme);
+```
+
+### Intensity from Game State
+
+```csharp
+[SerializeField] private float calmDownDelay = 6f;
+private float calmAt;
+
+// Rise straight away, but wait before calming down so the music doesn't flicker
+void Update()
+{
+    int wanted = enemiesNearby == 0 ? 0 : enemiesNearby < 4 ? 1 : 2;
+    int current = AudioManager.Instance.GetIntensity(AudioTrackType.Ambient);
+
+    if (wanted >= current) calmAt = Time.time + calmDownDelay;
+    if (wanted > current || Time.time >= calmAt)
+        AudioEvent.SetIntensity(AudioTrackType.Ambient, wanted);
+}
 ```
 
 ### Randomised Footsteps

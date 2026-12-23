@@ -150,6 +150,9 @@ public class AudioTrack : MonoBehaviour
             return;
         }
         
+        // A normal play replaces any intensity set (PlayIntensity sets its own again afterwards)
+        ClearIntensity();
+
         // Handle based on current state
         switch (currentState)
         {
@@ -392,6 +395,8 @@ public class AudioTrack : MonoBehaviour
     {
         AudioDebug.Log($"[Track] Stop called - Current State: {currentState}");
         
+        ClearIntensity();
+
         // Set the stop flag FIRST - this prevents any fade coroutines from continuing
         stopRequested = true;
         
@@ -454,6 +459,7 @@ public class AudioTrack : MonoBehaviour
             outgoingSource = null;
         }
 
+        ClearIntensity();
         pendingPlayAction = null;
         currentState = AudioTrackState.Stopped;
         // Stop() already halted every coroutine, so there is nothing left to interrupt. Clear the flag
@@ -1313,6 +1319,235 @@ public class AudioTrack : MonoBehaviour
 
     #endregion
 
+    // ==================== INTENSITY ====================
+    #region INTENSITY
+
+    // The next level is scheduled this far ahead so it can load and start exactly in time.
+    private const double SWITCH_LEAD = 0.2;
+    // Too close to the loop point to start a switch - let it loop first (seconds, on top of the lead).
+    private const double SWITCH_LOOP_MARGIN = 0.3;
+    // A level that started later than this (plus one audio buffer) is out of time, so it is scheduled again.
+    private const double SWITCH_TOLERANCE = 0.01;
+    private const int MAX_SWITCH_ATTEMPTS = 3;
+
+    private IntensitySet intensitySet;
+    private Transform intensityAttachTo;
+    private int playingLevel = -1;      // level in the main/cue source
+    private int targetLevel = -1;       // level last asked for
+    private float switchFade;
+
+    private AudioSource readySource;    // target level, scheduled silently until it is in time
+    private AudioSource readyFrom;      // the main source it was lined up with
+    private int readyLevel;
+    private double readyStart;          // dsp time it starts
+    private double readyPosition;       // clip time (seconds) it starts from
+    private int switchAttempts;
+    private readonly PlaybackClock mainClock = new PlaybackClock();
+
+    /// <summary>The intensity set playing on this track, or null.</summary>
+    public IntensitySet IntensitySet => intensitySet;
+
+    /// <summary>The intensity level playing or being switched to, or -1 when no set is playing.</summary>
+    public int IntensityLevel => targetLevel;
+
+    /// <summary>
+    /// Start an intensity set at a level, using that level's own fade settings. If the set is already
+    /// playing this only changes the level.
+    /// </summary>
+    public void PlayIntensity(IntensitySet set, int level, Transform attachTo)
+    {
+        if (set == null || set.LevelCount == 0)
+        {
+            AudioDebug.LogUsageWarning("[AudioTrack] PlayIntensity needs an Intensity Set with at least one level.");
+            return;
+        }
+
+        bool paused = currentState == AudioTrackState.Paused || currentState == AudioTrackState.FadeToPause;
+        if (set == intensitySet && attachTo == intensityAttachTo && !paused)
+        {
+            SetIntensity(level);
+            return;
+        }
+
+        level = Mathf.Clamp(level, 0, set.LevelCount - 1);
+        SoundDefinition def = set.GetLevel(level);
+        if (def == null)
+        {
+            AudioDebug.LogUsageWarning($"[AudioTrack] Intensity Set '{set.name}' has no sound for level {level}.");
+            return;
+        }
+
+        float spatialBlend = attachTo != null ? 1f : def.spatialBlend;
+        Play(-1, "", def.volume, def.pitch, spatialBlend, def.fadeType, def.fadeDuration, def.fadeTarget, def.loop,
+            attachTo, def.GetClip(), def.minDistance, def.maxDistance, def.loopCue, def.loopCueFade);
+
+        intensitySet = set;
+        intensityAttachTo = attachTo;
+        playingLevel = targetLevel = level;
+    }
+
+    /// <summary>
+    /// Crossfade to another level of the playing set, at the same position in the music. If the track is
+    /// busy (fading, crossfading, paused) it switches as soon as it is free; the latest request wins.
+    /// </summary>
+    /// <param name="level">Clamped to the levels in the set.</param>
+    /// <param name="fadeDuration">Seconds, or negative to use the set's own.</param>
+    public void SetIntensity(int level, float fadeDuration = -1f)
+    {
+        if (intensitySet == null)
+        {
+            AudioDebug.LogUsageWarning($"[AudioTrack] SetIntensity: no Intensity Set is playing on {trackType}. Start one with PlayIntensity.");
+            return;
+        }
+
+        level = Mathf.Clamp(level, 0, intensitySet.LevelCount - 1);
+        if (intensitySet.GetLevel(level) == null)
+        {
+            AudioDebug.LogUsageWarning($"[AudioTrack] Intensity Set '{intensitySet.name}' has no sound for level {level}.");
+            return;
+        }
+
+        if (level != targetLevel) switchAttempts = 0;
+        targetLevel = level;
+        switchFade = fadeDuration >= 0f ? fadeDuration : intensitySet.fadeDuration;
+    }
+
+    private void ClearIntensity()
+    {
+        CancelReady();
+        intensitySet = null;
+        intensityAttachTo = null;
+        playingLevel = targetLevel = -1;
+    }
+
+    private void UpdateIntensitySwitch()
+    {
+        if (intensitySet == null || AudioListener.pause) return; // the audio clock is frozen too
+        mainClock.Sample(mainSource);
+
+        // Only switch from a settled track. Anything else (a fade, a crossfade, a pause) finishes first.
+        bool canSwitch = targetLevel != playingLevel && currentState == AudioTrackState.Playing &&
+                         mainSource != null && mainSource.isPlaying && outgoingSource == null;
+        if (!canSwitch)
+        {
+            CancelReady();
+            return;
+        }
+
+        if (readySource == null)
+        {
+            PrepareSwitch();
+            return;
+        }
+
+        // The track looped, changed speed, or a different level was asked for: line up again
+        if (readyFrom != mainSource || readyLevel != targetLevel || !Mathf.Approximately(readySource.pitch, mainSource.pitch))
+        {
+            CancelReady();
+            return;
+        }
+
+        double sinceStart = AudioSettings.dspTime - readyStart;
+        if (sinceStart < 0) return;
+
+        double position = (double)readySource.timeSamples / readySource.clip.frequency;
+        double error = position - (readyPosition + sinceStart * readySource.pitch);
+        AudioSettings.GetDSPBufferSize(out int bufferSize, out _);
+        double tolerance = SWITCH_TOLERANCE + (double)bufferSize / AudioSettings.outputSampleRate * readySource.pitch;
+        if (System.Math.Abs(error) > tolerance && ++switchAttempts < MAX_SWITCH_ATTEMPTS)
+        {
+            CancelReady();
+            return;
+        }
+
+        CommitSwitch();
+    }
+
+    /// <summary>Schedules the target level, silent, to start in time with the main source.</summary>
+    private void PrepareSwitch()
+    {
+        SoundDefinition def = intensitySet.GetLevel(targetLevel);
+        float pitch = mainSource.pitch;
+        if (def == null || pitch < 0.01f || !mainClock.Ready) return;
+
+        AudioClip clip = def.GetClip();
+        if (clip.loadState == AudioDataLoadState.Unloaded) clip.LoadAudioData();
+        if (clip.loadState == AudioDataLoadState.Loading) return;
+
+        bool looping = IsSourceLooping(mainSource);
+        double now = AudioSettings.dspTime;
+        double position = mainClock.Position;
+        double loopPoint = looping && mainSource.TryGetComponent(out AudioLoopCue cue) ? cue.CueTime : mainSource.clip.length;
+        if (loopPoint - position < (SWITCH_LEAD + SWITCH_LOOP_MARGIN) * pitch) return;
+
+        // Levels should match in length; when one is shorter, use the same point in its own loop
+        LoopSettings loop = IntensityLoop(def, looping);
+        double period = clip.length - (looping ? Mathf.Min(loop.cueSeconds, clip.length * 0.5f) : 0f);
+        readyPosition = (position + SWITCH_LEAD * pitch) % period;
+        readyStart = now + SWITCH_LEAD;
+
+        AudioSource source = CreateAudioSource(mainSource.transform.parent, clip);
+        if (source == null) return;
+
+        source.clip = clip;
+        source.loop = false;
+        source.volume = 0f;
+        source.pitch = pitch;
+        source.spatialBlend = mainSource.spatialBlend;
+        source.rolloffMode = mainSource.rolloffMode;
+        source.minDistance = mainSource.minDistance;
+        source.maxDistance = mainSource.maxDistance;
+        source.timeSamples = Mathf.Clamp((int)(readyPosition * clip.frequency), 0, clip.samples - 1);
+        source.PlayScheduled(readyStart);
+
+        readySource = source;
+        readyFrom = mainSource;
+        readyLevel = targetLevel;
+    }
+
+    /// <summary>The target level is playing in time: crossfade to it like any other track.</summary>
+    private void CommitSwitch()
+    {
+        SoundDefinition from = intensitySet.GetLevel(playingLevel);
+        SoundDefinition to = intensitySet.GetLevel(readyLevel);
+
+        // Keep any volume change made with AdjustTrack (e.g. ducked under dialogue)
+        float adjusted = from != null && from.volume > 0f ? targetVolume / from.volume : 1f;
+        targetVolume = Mathf.Clamp01(to.volume * adjusted);
+
+        LoopSettings loop = IntensityLoop(to, IsSourceLooping(mainSource));
+        float pitch = mainSource.pitch;
+
+        outgoingSource = mainSource;
+        mainSource = null;
+        cueSource = readySource;
+        readySource = null;
+        readyFrom = null;
+        playingLevel = readyLevel;
+
+        ApplyLoop(cueSource, loop);
+        currentState = AudioTrackState.Crossfading;
+        outgoingCoroutine = StartCoroutine(FadeOutAndDestroy(switchFade, FadeTarget.FadeVolume));
+        cueCoroutine = StartCoroutine(FadeInCue(switchFade, FadeTarget.FadeVolume, targetVolume, pitch));
+        AudioDebug.Log($"[Track] Intensity level {playingLevel} started in time");
+    }
+
+    private LoopSettings IntensityLoop(SoundDefinition def, bool looping)
+        => SupportsLoopCue ? new LoopSettings(looping, def.loopCue, def.loopCueFade) : new LoopSettings(looping);
+
+    private void CancelReady()
+    {
+        if (readySource != null)
+        {
+            readySource.Stop();
+            Destroy(readySource.gameObject);
+        }
+        readySource = null;
+        readyFrom = null;
+    }
+
+    #endregion
+
     // ==================== HELPER METHODS ====================
     #region HELPER METHODS
 
@@ -1412,6 +1647,8 @@ public class AudioTrack : MonoBehaviour
 
     private void Update()
     {
+        UpdateIntensitySwitch();
+
         // Only check when we have a main source that's supposed to be playing
         if (mainSource != null && currentState == AudioTrackState.Playing && 
             mainSource.clip != null && !IsSourceLooping(mainSource))

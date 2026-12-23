@@ -31,6 +31,8 @@ public class AudioTrackEditor : Editor
         EditorGUILayout.Space();
         EditorGUILayout.LabelField("LIVE AUDIO VISUALIZATION", EditorStyles.boldLabel);
 
+        DrawIntensity(track);
+
         // Dynamic progress and volume displays
         DrawLiveAudioInfo(track);
 
@@ -42,6 +44,24 @@ public class AudioTrackEditor : Editor
         {
             Repaint();
         }
+    }
+
+    // The playing intensity set, with a button per level for trying them out
+    private void DrawIntensity(AudioTrack track)
+    {
+        IntensitySet set = track.IntensitySet;
+        if (set == null) return;
+
+        EditorGUILayout.LabelField($"Intensity: {set.name}", EditorStyles.boldLabel);
+        for (int i = 0; i < set.LevelCount; i++)
+        {
+            SoundDefinition def = set.GetLevel(i);
+            if (def == null) continue;
+            GUI.color = i == track.IntensityLevel ? Color.green : Color.white;
+            if (GUILayout.Button($"{i}: {def.name}")) track.SetIntensity(i);
+        }
+        GUI.color = Color.white;
+        EditorGUILayout.Space(5);
     }
 
     private void DrawSourceInfo(AudioTrack track)

@@ -6,13 +6,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Loop cues for the music tracks, plus readiness fixes for dropping the package into new projects.
+Loop cues and synced intensity levels for the music tracks, plus readiness fixes for dropping the package into new projects.
 
 ### Added
 - **Loop Cue (BGM, Ambient, Aux1, Aux2).** `SoundDefinition.loopCue` starts the looped copy that many seconds
   before the end of the clip, so the ending overlaps the new beginning. `0` loops as before. `loopCueFade`
   crossfades the overlap, for audio that ends abruptly. Copies are scheduled on the audio clock.
 - The AudioTrack inspector shows the loop tail and the cue position, with a **Skip to Loop Cue** button.
+- **Intensity Sets.** An `IntensitySet` asset lists versions of the same piece, calmest first.
+  `AudioEvent.PlayIntensity(set)` starts it and `AudioEvent.SetIntensity(track, level)` crossfades to another
+  level at the same position in the music. The AudioTrack inspector has a button per level while a set plays.
+
+### Changed
+- Loop cue timing no longer relies on a single position reading, which for streamed clips can be about 20 ms
+  behind what is playing.
 
 ### API
 - The `AudioEventManager.PlayTrack` delegate and `AudioTrack.Play` have two new trailing parameters, `loopCue`

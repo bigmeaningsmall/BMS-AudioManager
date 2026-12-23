@@ -277,6 +277,8 @@ public class AudioManager : MonoBehaviour
         AudioEventManager.StopTrack += StopTrack;
         AudioEventManager.PauseTrack += PauseTrack;
         AudioEventManager.AdjustTrack += AdjustTrack;
+        AudioEventManager.PlayIntensity += PlayIntensity;
+        AudioEventManager.SetIntensity += SetIntensity;
         
         AudioEventManager.PlaySFX += PlaySoundEffect;
     }
@@ -287,6 +289,8 @@ public class AudioManager : MonoBehaviour
         AudioEventManager.StopTrack -= StopTrack;
         AudioEventManager.PauseTrack -= PauseTrack;
         AudioEventManager.AdjustTrack -= AdjustTrack;
+        AudioEventManager.PlayIntensity -= PlayIntensity;
+        AudioEventManager.SetIntensity -= SetIntensity;
         
         AudioEventManager.PlaySFX -= PlaySoundEffect;
     }
@@ -572,6 +576,47 @@ public class AudioManager : MonoBehaviour
         
         AudioDebug.Log($"[AudioManager] Executing delayed {trackType} update");
         AdjustTrackImmediate(trackType, attachTo, volume, pitch, spatialBlend, fadeDuration, fadeTarget, loop, eventName);
+    }
+
+    // INTENSITY METHODS---------------------------------------------------------------------------------------
+
+    private void PlayIntensity(AudioTrackType trackType, IntensitySet set, int level, Transform attachTo)
+    {
+        AudioTrack targetTrack = GetTrackByType(trackType);
+        if (targetTrack == null)
+        {
+            AudioDebug.LogError($"{trackType}Track reference is null!");
+            return;
+        }
+
+        CancelDelayedTrack(trackType);
+
+        // Already playing: only the level changes, and the parameters follow the crossfade in LateUpdate
+        bool alreadyPlaying = set != null && targetTrack.IntensitySet == set;
+        targetTrack.PlayIntensity(set, level, attachTo);
+        if (alreadyPlaying || set == null || targetTrack.IntensitySet != set) return;
+
+        SoundDefinition def = set.GetLevel(targetTrack.IntensityLevel);
+        float spatialBlend = attachTo != null ? 1f : def.spatialBlend;
+        SetTrackParameters(trackType, new AudioTrackParamters(targetTrack.currentState, attachTo, -1, "", def.volume, def.pitch, spatialBlend, def.loop, 0f, 0f, 0f, set.name));
+    }
+
+    private void SetIntensity(AudioTrackType trackType, int level, float fadeDuration)
+    {
+        AudioTrack targetTrack = GetTrackByType(trackType);
+        if (targetTrack == null)
+        {
+            AudioDebug.LogError($"{trackType}Track reference is null!");
+            return;
+        }
+        targetTrack.SetIntensity(level, fadeDuration);
+    }
+
+    /// <summary>The intensity level playing (or being switched to) on a track, or -1 when no set is playing.</summary>
+    public int GetIntensity(AudioTrackType trackType)
+    {
+        AudioTrack track = GetTrackByType(trackType);
+        return track != null ? track.IntensityLevel : -1;
     }
 
     //override UpdateTrack methods for different parameters // todo implement this in the future
