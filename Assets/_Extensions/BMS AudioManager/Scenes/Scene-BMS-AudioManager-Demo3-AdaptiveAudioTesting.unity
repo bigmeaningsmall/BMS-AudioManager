@@ -299,6 +299,10 @@ PrefabInstance:
       value: 3
       objectReference: {fileID: 0}
     - target: {fileID: 5355574976095253072, guid: 89621415efb6a794087214f779dcb9f2, type: 3}
+      propertyPath: onExitAction
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5355574976095253072, guid: 89621415efb6a794087214f779dcb9f2, type: 3}
       propertyPath: audioTrackType
       value: 1
       objectReference: {fileID: 0}
@@ -430,6 +434,10 @@ PrefabInstance:
     - target: {fileID: 5355574976095253072, guid: 89621415efb6a794087214f779dcb9f2, type: 3}
       propertyPath: fadeDuration
       value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 5355574976095253072, guid: 89621415efb6a794087214f779dcb9f2, type: 3}
+      propertyPath: onExitAction
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 5355574976095253072, guid: 89621415efb6a794087214f779dcb9f2, type: 3}
       propertyPath: audioTrackType
@@ -762,6 +770,10 @@ PrefabInstance:
       value: 3
       objectReference: {fileID: 0}
     - target: {fileID: 5355574976095253072, guid: 89621415efb6a794087214f779dcb9f2, type: 3}
+      propertyPath: onExitAction
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5355574976095253072, guid: 89621415efb6a794087214f779dcb9f2, type: 3}
       propertyPath: audioTrackType
       value: 1
       objectReference: {fileID: 0}
@@ -893,6 +905,10 @@ PrefabInstance:
     - target: {fileID: 5355574976095253072, guid: 89621415efb6a794087214f779dcb9f2, type: 3}
       propertyPath: fadeDuration
       value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 5355574976095253072, guid: 89621415efb6a794087214f779dcb9f2, type: 3}
+      propertyPath: onExitAction
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 5355574976095253072, guid: 89621415efb6a794087214f779dcb9f2, type: 3}
       propertyPath: audioTrackType
