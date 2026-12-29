@@ -396,6 +396,13 @@ public class AudioManager : MonoBehaviour
             return;
         }
 
+        // The object can be destroyed during a delay
+        if (AudioFollow.IsMissing(attachTo))
+        {
+            AudioDebug.LogUsageWarning($"[AudioManager] {trackType} track not played: the object to attach it to is missing or was destroyed.");
+            return;
+        }
+
         // CALL THE TRACK METHOD
         // This will handle the actual playing of the track
         targetTrack.Play(trackNumber, trackName, volume, pitch, spatialBlend, fadeType, fadeDuration, fadeTarget, loop, attachTo, directClip, minDistance, maxDistance, loopCue, loopCueFade);
@@ -765,35 +772,32 @@ public class AudioManager : MonoBehaviour
         string soundName = clip.name;
         AudioDebug.Log($"Playing sound effect '{soundName}' with volume {volume}, pitch {pitch}, spatial blend {spatialBlend}, loop {loop}");
 
-        // Determine position and parent transform
+        // Determine position
         Vector3 spawnPosition;
-        Transform parentTransform;
 
         if (attachTo != null)
         {
-            // Use specified transform position and parent
+            // Use specified transform position (AudioFollow keeps it there)
             spawnPosition = attachTo.position;
-            parentTransform = attachTo;
             AudioDebug.Log($"[AudioManager] Attaching SFX to: {attachTo.name}");
         }
         else if (position != default(Vector3))
         {
-            // Use provided Vector3 position, parent to AudioManager
+            // Use provided Vector3 position
             spawnPosition = position;
-            parentTransform = transform;
             spatialBlend = Mathf.Max(spatialBlend, 0.1f); // Ensure some 3D when using world position
             AudioDebug.Log($"[AudioManager] Using custom position: {position}");
         }
         else
         {
-            // Default: Use AudioManager position and parent
+            // Default: Use AudioManager position
             spawnPosition = transform.position;
-            parentTransform = transform;
             AudioDebug.Log($"[AudioManager] Using AudioManager default position with spatialBlend={spatialBlend}");
         }
         
-        GameObject sfxObject = Instantiate(soundEffectPrefab, spawnPosition, Quaternion.identity, parentTransform);
+        GameObject sfxObject = Instantiate(soundEffectPrefab, spawnPosition, Quaternion.identity, transform);
         AudioSource sfxSource = sfxObject.GetComponent<AudioSource>();
+        AudioFollow.Attach(sfxSource, attachTo, endLoop: true);
 
         // Route to the SFX mixer group
         if (sfxSource != null && sfxMixerGroup != null)
@@ -864,7 +868,26 @@ public class AudioManager : MonoBehaviour
     private IEnumerator PlaySoundEffectDelayed(float delay, AudioClip clip, float volume, float pitch, bool randomizePitch, float pitchRange, float spatialBlend, bool loop, Transform attachTo, Vector3 position, float minDist, float maxDist, string eventName)
     {
         AudioDebug.Log($"[AudioManager] Delaying SFX '{(clip != null ? clip.name : "null")}' for {delay}s");
-        yield return new WaitForSeconds(delay);
+
+        // Count down by hand so pausing SFX holds it. One asked for while SFX are already paused (e.g. a
+        // menu sound) counts down as normal, just as an undelayed one plays straight away.
+        bool ignorePause = allSFXPaused;
+        bool attached = attachTo != null;
+        float remaining = delay;
+        while (true)
+        {
+            if (attached && attachTo != null) position = attachTo.position;
+            if (!allSFXPaused) ignorePause = false;
+            if (!allSFXPaused || ignorePause)
+            {
+                if (remaining <= 0f) break;
+                remaining -= Time.deltaTime;
+            }
+            yield return null;
+        }
+
+        // The object went away during the delay: a loop has nothing to belong to, a one-shot plays where it was
+        if (attached && attachTo == null && loop) yield break;
 
         // Remove this coroutine from tracking list
         delayedSFXCoroutines.RemoveAll(c => c == null);
@@ -966,26 +989,11 @@ public class AudioManager : MonoBehaviour
                     if (pause)
                     {
                         source.Pause();
-                    
-                        // For non-looped SFX, cancel the scheduled destroy
-                        if (!source.loop)
-                        {
-                            CancelInvoke(); // This cancels ALL pending destroys - simple but works
-                        }
                     }
                     else
                     {
+                        // AutoDestroyAudioSource removes it when it finishes
                         source.UnPause();
-                    
-                        // For non-looped SFX, reschedule the destroy based on remaining time
-                        if (!source.loop && source.clip != null)
-                        {
-                            float remainingTime = (source.clip.length - source.time) / Mathf.Abs(source.pitch);
-                            if (remainingTime > 0)
-                            {
-                                Destroy(audioType.gameObject, remainingTime);
-                            }
-                        }
                     }
                     affectedCount++;
                 }
@@ -1123,7 +1131,7 @@ public class AudioManager : MonoBehaviour
             track.currentState == AudioTrackState.FadeFromPause)
         {
             trackParams.trackState = track.currentState;
-            trackParams.attachedTo = currentSource.transform.parent;
+            trackParams.attachedTo = AudioFollow.TargetOf(currentSource);
             trackParams.volume = AudioTrack.GetVolume(currentSource);
             trackParams.pitch = currentSource.pitch;
             trackParams.spatialBlend = currentSource.spatialBlend;

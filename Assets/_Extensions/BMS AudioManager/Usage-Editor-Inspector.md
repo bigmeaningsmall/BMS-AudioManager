@@ -64,7 +64,7 @@ Use this to play, stop, or pause a BGM / Ambient / Dialogue track when a player 
 | **Fade Type** | `FadeInOut` - fade out old then fade in new; `Crossfade` - overlap simultaneously |
 | **Fade Duration** | Seconds for the fade to complete |
 | **Fade Target** | `FadeVolume`, `FadePitch`, `FadeBoth`, or `Ignore` (instant) |
-| **Attach To This Transform** | Audio source moves with this GameObject (good for 3D ambient zones) |
+| **Attach To This Transform** | Audio source moves with this GameObject (good for 3D ambient zones). Looping sounds stop if it is destroyed or deactivated |
 | **Transform To Attach To** | Attach to a different specific transform instead |
 | **Event Delay** | Seconds to wait before playing after trigger |
 | **Event Name** | Optional label shown in debug logs |
@@ -188,7 +188,7 @@ Use this for footsteps, pickups, ambient bird chirps, buttons, or any one-shot /
 | **Percentage Chance To Play** | 0–100 - e.g. 40 means it only plays 40% of the time |
 | **Randomise Delay** | Randomise the wait before playing |
 | **Event Delay** | Fixed delay in seconds (used if Randomise Delay is off) |
-| **Attach Sound To This Transform** | SFX follows this GameObject's position |
+| **Attach Sound To This Transform** | SFX follows this GameObject's position. If it is destroyed, one-shots finish where it was and loops stop |
 | **Transform To Attach To** | Attach to a different transform instead |
 | **Use Custom 3D Settings** | Override the default min/max hearing distances |
 | **Min Distance / Max Distance** | Audible range when Use Custom 3D Settings is on |

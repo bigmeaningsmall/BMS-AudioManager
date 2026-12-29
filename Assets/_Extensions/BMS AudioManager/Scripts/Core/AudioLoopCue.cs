@@ -301,8 +301,7 @@ public class AudioLoopCue : MonoBehaviour
         other.rolloffMode = source.rolloffMode;
         other.minDistance = source.minDistance;
         other.maxDistance = source.maxDistance;
-        if (other.transform.parent != transform.parent)
-            other.transform.SetParent(transform.parent);
+        AudioFollow.Attach(other, AudioFollow.TargetOf(source));
         other.transform.position = transform.position;
     }
 

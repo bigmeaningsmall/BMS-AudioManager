@@ -103,6 +103,11 @@ AudioEvent.AdjustTrack(AudioTrackType.BGM, 0.5f, 1.2f);
 AudioEvent.AdjustTrack(AudioTrackType.BGM, 0.5f, 1.2f, 2f);
 ```
 
+These also work part way through a crossfade: both sounds change together. On a paused track they apply when it resumes.
+
+Track fades run in real time, so they still work with `Time.timeScale = 0` (e.g. ducking music in a pause menu).
+Delays use game time, so a delayed sound waits until the game resumes.
+
 ---
 
 ### Intensity Sets
@@ -178,6 +183,9 @@ AudioEvent.PlaySFX(footsteps, playerTransform);
 // Smart dispatch also works for SFX-category sounds
 AudioEvent.Play(explosion);
 ```
+
+If the object a sound is attached to is destroyed or deactivated, a one-shot finishes where the object was and a
+looped sound stops. The same goes for tracks.
 
 ---
 
@@ -288,7 +296,7 @@ AudioManager.Instance.StopAllLoopedSFX();
 // Pause / resume all SFX
 AudioManager.Instance.TogglePauseAllSFX();
 AudioManager.Instance.PauseAllSFX(true);   // explicit pause
-AudioManager.Instance.PauseAllSFX(false);  // explicit resume
+AudioManager.Instance.PauseAllSFX(false);  // explicit resume (delayed SFX wait too)
 
 // Cancel queued (delayed) SFX
 AudioManager.Instance.CancelAllDelayedSFX();

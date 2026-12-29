@@ -24,12 +24,30 @@ Loop cues and synced intensity levels for the music tracks, plus readiness fixes
 - Loop cue timing no longer relies on a single position reading, which for streamed clips can be about 20 ms
   behind what is playing.
 
+- Attached sounds follow their target through a new `AudioFollow` component instead of being its child. If the
+  target is destroyed or deactivated, one-shots finish where it was and looping sounds end with it.
+- Track fades run in real time, so `Time.timeScale` no longer slows or stops them. They hold while
+  `AudioListener.pause` is on. Event and SFX delays still use game time.
+- Music track sources have the highest voice priority (0, was 128).
+
 ### API
-- The `AudioEventManager.PlayTrack` delegate and `AudioTrack.Play` have two new trailing parameters, `loopCue`
+- The `AudioEventManager.PlayTrack` delegate
+ and `AudioTrack.Play` have two new trailing parameters, `loopCue`
   and `loopCueFade`. Calls are unaffected; your own methods *subscribed* to `PlayTrack` need them added.
 
 ### Fixed
-- Playing another track while a FadeInOut was still fading in marked the crossfade as finished too early, so
+- **Volume and pitch changes made during a crossfade or FadeInOut were ignored.** They now apply straight away to
+  both sounds, and to a queued track. Changes made while a track is paused apply when it resumes.
+- **Fades froze when the game was paused with `Time.timeScale = 0`.**
+- **SFX could disappear when paused more than once.**
+- **Delayed SFX played while SFX were paused.** The delay now waits, except for one requested during the pause
+  (such as a menu sound).
+- **Sounds attached to an object were cut off when it was destroyed**, and a track could be left reporting Playing
+  with nothing playing. Playing on an already destroyed object now logs a warning instead of throwing.
+- **Music could drop out when many SFX were playing**, because it had the same voice priority as they did.
+- `AudioListener.pause` no longer removes playing SFX or ends one-shot tracks.
+- Playing another track while a FadeInOut
+ was still fading in marked the crossfade as finished too early, so
   the next request could cut it off.
 - Adjusting volume while a FadeInOut was still fading in no longer gets overridden by the fade in.
 - Pausing during a FadeInOut's fade out no longer leaves the track silent after resuming.

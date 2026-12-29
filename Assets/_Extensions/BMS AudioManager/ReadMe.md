@@ -621,7 +621,7 @@ The bridge maps BMS track/clip names to middleware event paths via a serialised 
 
 ### Performance
 - Use streaming load type for long ambient tracks (set in the AudioClip import settings)
-- Avoid playing large numbers of simultaneous SFX - monitor count with `SFXDebugDisplay`
+- Avoid playing large numbers of simultaneous SFX - monitor count with `SFXDebugDisplay`. Music tracks have top voice priority, so extra SFX lose their voices first
 - Use the SplineFollower's `sleepThreshold` to disable distant spline followers
 
 ### Audio Organisation
@@ -634,6 +634,37 @@ The bridge maps BMS track/clip names to middleware event paths via a serialised 
 - FadeInOut for dramatic scene changes where silence between tracks is acceptable
 - Keep fade durations between 0.5–3 seconds for natural feel
 - Use `FadeTarget.FadeVolume` when pitch should snap immediately
+
+---
+
+## Potential Future Updates
+
+Ideas that have been looked into but aren't built. Nothing here is available in the current version.
+
+### Stems (layered music)
+
+A **Stem Set** would play several layers of one arrangement together, such as drums, bass, harmony and melody, and fade each layer in and out while the music carries on.
+
+| | Intensity Set (available now) | Stem Set (potential) |
+|---|---|---|
+| **Plays** | One full mix at a time, crossfading to another | All layers together, unused ones silent |
+| **You export** | A finished mix per level | One file per layer |
+| **Best for** | Versions with different arrangements | One arrangement that builds up or thins out |
+| **Control** | Pick a level | Pick a level, or fade a single layer |
+
+**Planned design**
+- Any number of stems (aimed at 4), each with a name, clip, volume and optional mixer group. Loop cue, tempo and beats per bar are set once for the whole set.
+- Levels are mixes of stem volumes, changed with the same `SetIntensity` call. Fading single stems by name would follow.
+- Optional: existing sounds, Intensity Sets, zones and code calls would not need changing.
+
+**Findings from a prototype** (Unity 6000.7, Windows, 4 stems)
+
+Stems stayed in time to the sample, including silent stems, loop overlaps, and two sets crossfading (16 sounds) with 60 SFX playing. That depends on three rules:
+1. **Stems need top `AudioSource.priority`.** When SFX use up Unity's real voices (32 by default), a stem that loses its voice comes back up to 66 ms out of time.
+2. **Schedule every start at least 150 ms ahead.** Copies told to start immediately were up to 64 ms apart.
+3. **On resume, restart all stems together from one position.** If a frame stalls partway through pausing or resuming, separate `Pause` / `UnPause` calls can split them.
+
+Volume 0 is safe for silent stems. Phones and consoles haven't been tested.
 
 ---
 

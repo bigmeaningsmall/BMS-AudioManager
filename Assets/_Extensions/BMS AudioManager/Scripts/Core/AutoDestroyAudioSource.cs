@@ -11,10 +11,10 @@ public class AutoDestroyAudioSource : MonoBehaviour
     
     void Update()
     {
-        // Two simple conditions:
-        // 1. Audio is not playing
-        // 2. SFX are not paused globally
+        // Audio is not playing, and that isn't because it is paused (all SFX, or the whole audio system -
+        // isPlaying is false for both)
         if (audioSource != null && 
+            !AudioListener.pause &&
             !audioSource.isPlaying && 
             AudioManager.Instance != null && 
             !AudioManager.Instance.AllSFXPaused)
