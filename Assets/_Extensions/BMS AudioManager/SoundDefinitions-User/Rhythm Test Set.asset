@@ -16,7 +16,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 61b434601d1847bf986401f4ca9d4871, type: 2}
   - {fileID: 11400000, guid: 5aa7cf4d867741c4be60332e2bc9afc1, type: 2}
   - {fileID: 11400000, guid: 3ab36f22c5bb4ed6b5d2bdf92bec05ee, type: 2}
-  fadeDuration: 0.5
+  fadeDuration: 0
   switchOn: 2
   tempo: 120
   beatsPerBar: 4
