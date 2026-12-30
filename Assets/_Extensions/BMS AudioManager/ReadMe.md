@@ -28,6 +28,7 @@ A Unity audio management system featuring 3-source crossfading, an event-driven 
 - **Loop Cue (BGM, Ambient, Aux1, Aux2)** - start the looped copy a set time before the end, so tracks with fades or tails loop without a gap
 - **Intensity Sets** - switch between calm and intense versions of a piece at the same position in the music, with one call from your game
 - **Stem Sets** - play drums, bass, harmony and so on as layers that stay in time, and fade them in and out by level or by name
+- **Track Filters** - sweep a low pass or high pass over a whole channel, or have sounds open up from muffled or thin as they fade in
 - **5 Independent Tracks** - BGM, Ambient, Dialogue, Aux1, and Aux2 with separate state machines
 - **Full Fade Control** - FadeInOut and Crossfade types; target volume, pitch, or both
 - **SFX System** - Dynamic instantiation, looping, 3D positioning, pitch/volume randomisation, probability-based playback - all driven by the definition
@@ -250,9 +251,10 @@ Attach to any GameObject to play, stop, or pause a track when the player enters 
 |---|---|
 | Audio Track Type | BGM / Ambient / Dialogue / Aux1 / Aux2 |
 | Sound Definition | **Required** - the sound asset to play |
-| Use Definition Defaults | Pull volume/pitch/loop/spatial/fade from the definition (untick to use the fields below) |
+| Use Definition Defaults | On: the definition's volume/pitch/loop/spatial/fades are used. Off: the sender's replace all of them ([details](Usage-Editor-Inspector.md#which-settings-win)) |
 | Fade Type | FadeInOut or Crossfade |
 | Fade Duration / Target | Duration in seconds; what to fade |
+| Filter Fade / Cutoff | Sweep a low pass or high pass over the fade |
 | Volume / Pitch | Playback parameters (used when *Use Definition Defaults* is off) |
 | Spatial Blend | 0 = 2D, 1 = full 3D |
 | Play On Enabled | Auto-play when the GameObject activates |
@@ -355,6 +357,17 @@ Each track moves through these states automatically:
 | `FadeTarget.FadeBoth` | Both volume and pitch transition together |
 | `FadeTarget.Ignore` | Instant change - no fading |
 
+### Filters
+
+Low pass takes away the highs (muffled), high pass takes away the lows (thin). Two ways to use them, which work together:
+
+| | Use it for |
+|---|---|
+| **Filter a channel** - `AudioEvent.FilterTrack` / `ClearFilter` | Underwater, behind a door, a pause menu. Stays on whatever plays there until cleared |
+| **Filter Fade** - on the SoundDefinition or Stem Set | Transitions: the new sound opens up while the old one closes down, along with the volume fade |
+
+Code is in the [Code API Reference](Usage-Code-API.md#filter-a-track), setup in [Inspector & Editor Usage](Usage-Editor-Inspector.md#filter-fades---muffled-or-thin-transitions).
+
 ---
 
 ## Audio Mixer Routing
@@ -448,6 +461,7 @@ The `AudioTrack` component has a custom editor showing:
 - Waveform preview for decompressed clips
 - Scene view labels showing state above each audio source
 - Level buttons while an Intensity Set or Stem Set plays, and a volume slider per stem
+- Low pass and high pass sliders
 
 ### Console Logging
 
@@ -664,6 +678,7 @@ Setup is in [Inspector & Editor Usage](Usage-Editor-Inspector.md#intensity-sets-
 - The generator only adds/updates auto-generated definitions - it never deletes them, so a renamed/removed clip leaves a stale definition to clean up by hand (see *Auto-generated vs your own definitions*)
 - `SplineFollower` needs the `com.unity.splines` package. Without it the spline scripts are left out and everything else still works
 - Stem Sets have been tested in the Unity 6 editor on Windows. Test on your target device before relying on them on phones or consoles
+- Track filters have been tested in the Unity 6 editor on Windows. They run in C# on the audio thread, so test phones and consoles, and don't expect them to work in Web builds. Tracks only, not SFX
 - Mixer group slots on the AudioManager are optional - if left unassigned, audio sources route to whatever is set on the shared prefab
 
 ---

@@ -33,6 +33,7 @@ public class AudioTrackEditor : Editor
 
         DrawIntensity(track);
         DrawStems(track);
+        DrawFilter(track);
 
         // Dynamic progress and volume displays
         DrawLiveAudioInfo(track);
@@ -88,6 +89,28 @@ public class AudioTrackEditor : Editor
             if (!Mathf.Approximately(changed, wanted)) track.SetStem(stem, changed, 0f);
         }
         EditorGUILayout.Space(5);
+    }
+
+    // The track's filter, for finding cutoffs by ear. The sliders move in octaves, as the sweeps do.
+    private void DrawFilter(AudioTrack track)
+    {
+        EditorGUILayout.LabelField("Filter", EditorStyles.boldLabel);
+        float low = CutoffSlider("Low Pass", track.LowPass);
+        float high = CutoffSlider("High Pass", track.HighPass);
+        if (low >= 0f || high >= 0f) track.SetFilter(low, high);
+        if (GUILayout.Button("Clear Filter")) track.SetFilter(AudioTrackFilter.OPEN_LOW_PASS, AudioTrackFilter.OPEN_HIGH_PASS, 0.5f);
+        EditorGUILayout.Space(5);
+    }
+
+    // The new cutoff, or -1 when it wasn't moved
+    private static float CutoffSlider(string label, float cutoff)
+    {
+        EditorGUI.BeginChangeCheck();
+        EditorGUILayout.BeginHorizontal();
+        EditorGUILayout.PrefixLabel($"{label}  {cutoff:F0} Hz");
+        float octaves = GUILayout.HorizontalSlider(Mathf.Log(cutoff, 2f), Mathf.Log(AudioTrackFilter.OPEN_HIGH_PASS, 2f), Mathf.Log(AudioTrackFilter.OPEN_LOW_PASS, 2f));
+        EditorGUILayout.EndHorizontal();
+        return EditorGUI.EndChangeCheck() ? Mathf.Pow(2f, octaves) : -1f;
     }
 
     private void DrawSourceInfo(AudioTrack track)

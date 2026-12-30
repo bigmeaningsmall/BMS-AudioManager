@@ -55,7 +55,7 @@ Use this to play, stop, or pause a BGM / Ambient / Dialogue track when a player 
 |---|---|
 | **Audio Track Type** | Which track (channel) to play on: BGM, Ambient, Dialogue, Aux1, or Aux2 |
 | **Sound Definition** | **Required** - the sound asset to play (assign a generated SoundDefinition) |
-| **Use Definition Defaults** | Pull volume/pitch/loop/spatial/fade from the definition. Untick to use the fields below |
+| **Use Definition Defaults** | On: the definition's settings are used. Off: the sender's replace them. See [Which settings win](#which-settings-win) |
 | **Volume** | Playback volume 0–1 (used when *Use Definition Defaults* is off) |
 | **Pitch** | Playback pitch (1 = normal, 0.5 = half speed, 2 = double) |
 | **Spatial Blend** | 0 = 2D stereo, 1 = full 3D positional |
@@ -64,10 +64,27 @@ Use this to play, stop, or pause a BGM / Ambient / Dialogue track when a player 
 | **Fade Type** | `FadeInOut` - fade out old then fade in new; `Crossfade` - overlap simultaneously |
 | **Fade Duration** | Seconds for the fade to complete |
 | **Fade Target** | `FadeVolume`, `FadePitch`, `FadeBoth`, or `Ignore` (instant) |
+| **Filter Fade** / **Filter Fade Cutoff** | Sweep a filter over the fade, see [Filter Fades](#filter-fades---muffled-or-thin-transitions) |
 | **Attach To This Transform** | Audio source moves with this GameObject (good for 3D ambient zones). Looping sounds stop if it is destroyed or deactivated |
 | **Transform To Attach To** | Attach to a different specific transform instead |
 | **Event Delay** | Seconds to wait before playing after trigger |
 | **Event Name** | Optional label shown in debug logs |
+
+#### Which settings win
+
+**Use Definition Defaults** decides, for all of these settings at once. Settings that aren't used are greyed out:
+
+| | On (default) | Off |
+|---|---|---|
+| Volume, Pitch, Spatial Blend, Loop, Fade Type, Fade Duration, Fade Target, Filter Fade | Definition | **Sender** |
+| Track Type, Event Delay, attach settings | Sender | Sender |
+| Clip and variations, Loop Cue, 3D distances | Definition | Definition |
+
+- It isn't a mix: with it off, every setting in the first row comes from the sender, including any you left alone. A **Filter Fade**
+  of `None` there means no filter, even if the definition has one.
+- `Stop` and `Pause` take their fade time and target from the same place as `Play`.
+- `AdjustParameters` always uses the sender's volume, pitch, spatial blend, loop and fade, even with it on.
+- The definition asset is never changed, so other senders and code calls aren't affected.
 
 ### Loop Cue - Seamless Loops for Tracks with Endings
 
@@ -92,6 +109,24 @@ sound is played.
 
 > With **variations**, the same cue is used for every clip, measured from that clip's own end.
 > Loop cues work on **BGM**, **Ambient**, **Aux1** and **Aux2**. **Dialogue** and SFX ignore them.
+
+### Filter Fades - Muffled or Thin Transitions
+
+Set on the **SoundDefinition**, next to its other fade settings, or on a sender with **Use Definition Defaults** off:
+
+| Field | What it does |
+|---|---|
+| **Filter Fade** | **Low Pass**: the sound opens up from muffled while the one it replaces closes down. **High Pass**: it fills in from thin while the old one thins out. **None** by default |
+| **Filter Fade Cutoff** | How far the filter closes, in Hz. `0` picks one for you: 200 for Low Pass, 3000 for High Pass |
+
+It uses the sound's **Fade Type** and **Fade Duration** and runs alongside the volume fade. Stopping the sound with a fade closes
+it again. The incoming sound's setting decides for both sounds. Keep **Fade Target** on `FadeVolume` or `FadeBoth`: with `Ignore` the
+old sound stays at full volume, then cuts off.
+
+- Works on every track, not SFX. Stem Sets have their own **Start Filter Fade**.
+- An Intensity Set uses level 0's when it starts. Changing level doesn't filter.
+- To filter a whole channel from your game, see [Filter a Track](Usage-Code-API.md#filter-a-track). The **AudioTrack** inspector has
+  sliders for finding cutoffs by ear.
 
 ### Intensity Sets - Calm and Intense Versions of a Piece
 
@@ -134,6 +169,7 @@ Create one with **Create → BMS AudioManager → Stem Set**.
 | **Volume** / **Mixer Group** (per stem) | The stem's level when fully in, and an optional mixer group of its own |
 | **Track Type** | The channel the set plays on |
 | **Start Fade Type** / **Start Fade** | How the set takes over from what is playing |
+| **Start Filter Fade** / **Start Filter Cutoff** | As in [Filter Fades](#filter-fades---muffled-or-thin-transitions) |
 | **Fade Duration** | Seconds to fade stems when the mix changes |
 | **Switch On**, **Tempo**, **Beats Per Bar**, **First Beat** | As in [Switching on the beat or bar](#switching-on-the-beat-or-bar). For a hard entry on the line, use a fade of `0` |
 
@@ -203,7 +239,7 @@ Use this for footsteps, pickups, ambient bird chirps, buttons, or any one-shot /
 | Field | What it does |
 |---|---|
 | **Sound Definition** | **Required** - its `clip` + `variations` form the random pool. One is picked per play |
-| **Use Definition Defaults** | Pull volume/pitch/jitter/chance/loop/3D/delay from the definition. Untick to use the fields below |
+| **Use Definition Defaults** | On: volume, pitch, pitch variation, chance, loop, 3D settings and delay come from the definition, and those fields are greyed out. Off: the sender's replace all of them, and the definition's volume variation isn't used |
 | **Play On Enabled** | Auto-play when the GameObject activates |
 | **Volume** | 0–1 (used when *Use Definition Defaults* is off) |
 | **Pitch** | 1 = normal |
@@ -212,8 +248,8 @@ Use this for footsteps, pickups, ambient bird chirps, buttons, or any one-shot /
 | **Spatial Blend** | 0 = 2D, 1 = full 3D |
 | **Loop** | Keep looping |
 | **Percentage Chance To Play** | 0–100 - e.g. 40 means it only plays 40% of the time |
-| **Randomise Delay** | Randomise the wait before playing |
-| **Event Delay** | Fixed delay in seconds (used if Randomise Delay is off) |
+| **Randomise Delay** | Wait a random time, up to Event Delay |
+| **Event Delay** | Seconds to wait before playing, or the longest wait when Randomise Delay is on |
 | **Attach Sound To This Transform** | SFX follows this GameObject's position. If it is destroyed, one-shots finish where it was and loops stop |
 | **Transform To Attach To** | Attach to a different transform instead |
 | **Use Custom 3D Settings** | Override the default min/max hearing distances |
@@ -291,6 +327,7 @@ The **AudioTrack** component (on the AudioManager prefab) has a custom editor. S
 - **Waveform preview** for decompressed clips
 - **State label** floating above each audio source in the Scene view
 - **Level buttons** while an Intensity Set or Stem Set plays, and a **volume slider per stem**
+- **Low pass** and **high pass** sliders for the channel's filter
 
 ---
 

@@ -18,7 +18,7 @@ public class AudioEventSender : MonoBehaviour
     [Header("Sound Definition (required)")]
     [Tooltip("Asset-safe reference to the clip + its defaults. Required - this sender plays nothing without it.")]
     public SoundDefinition soundDefinition;
-    [Tooltip("Pull volume/pitch/loop/spatialBlend/fade from the Sound Definition. Untick to override with the inspector values below.")]
+    [Tooltip("On: volume, pitch, loop, spatial blend, fade and filter fade come from the Sound Definition, and the ones below are ignored.\nOff: the ones below replace all of them.\n\nAdjust Parameters always uses the ones below.")]
     public bool useDefinitionDefaults = true;
 
     [Space(10)]
@@ -38,6 +38,10 @@ public class AudioEventSender : MonoBehaviour
     [Range(0, 10f)]
     public float fadeDuration = 0.5f;
     public FadeTarget fadeTarget = FadeTarget.FadeBoth;
+    [Tooltip("Also sweep a filter over the fade. Low Pass opens this sound up from muffled while the old one closes down; High Pass fills it in from thin while the old one thins out. Ignored while Use Definition Defaults is on.")]
+    public FilterFade filterFade = FilterFade.None;
+    [Tooltip("How far the filter closes, in Hz. 0 = automatic (200 for Low Pass, 3000 for High Pass).")]
+    [Range(0f, 22000f)] public float filterFadeCutoff = 0f;
     
     [Space(5)]
     [Header("Volume Control")]
@@ -207,6 +211,8 @@ public class AudioEventSender : MonoBehaviour
         bool useLoop = loop;
         FadeType useFadeType = fadeType;
         FadeTarget useFadeTarget = fadeTarget;
+        FilterFade useFilterFade = filterFade;
+        float useFilterFadeCutoff = filterFadeCutoff;
         // 3D rolloff distances come from the definition (the sender has no distance fields).
         float useMinDistance = 1f, useMaxDistance = 500f;
 
@@ -219,13 +225,15 @@ public class AudioEventSender : MonoBehaviour
             useFadeType = soundDefinition.fadeType;
             useFadeDuration = soundDefinition.fadeDuration;
             useFadeTarget = soundDefinition.fadeTarget;
+            useFilterFade = soundDefinition.filterFade;
+            useFilterFadeCutoff = soundDefinition.filterFadeCutoff;
         }
 
         // Distances and the loop cue belong to the clip, so they always come from the def.
         useMinDistance = soundDefinition.minDistance;
         useMaxDistance = soundDefinition.maxDistance;
 
-        AudioEventManager.PlayTrack(audioTrackType, -1, "", useVolume, usePitch, useSpatialBlend, useFadeType, useFadeDuration, useFadeTarget, useLoop, eventDelay, targetTransform, eventName, directClip, useMinDistance, useMaxDistance, soundDefinition.loopCue, soundDefinition.loopCueFade);
+        AudioEventManager.PlayTrack(audioTrackType, -1, "", useVolume, usePitch, useSpatialBlend, useFadeType, useFadeDuration, useFadeTarget, useLoop, eventDelay, targetTransform, eventName, directClip, useMinDistance, useMaxDistance, soundDefinition.loopCue, soundDefinition.loopCueFade, useFilterFade, useFilterFadeCutoff);
         startedPlayback = true;
 
     }

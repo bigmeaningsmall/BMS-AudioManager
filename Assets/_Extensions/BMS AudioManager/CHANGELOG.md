@@ -6,7 +6,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [4.0.0] - 2026-12-30
 
-Adaptive music: loop cues, synced intensity levels and stems. Plus readiness fixes for dropping the package into new projects.
+Adaptive music: loop cues, synced intensity levels, stems and filters. Plus readiness fixes for dropping the package into new projects.
 Major version because of the `PlayTrack` delegate change (see API) and how attached sounds and fades behave (see Changed).
 
 ### Added
@@ -28,6 +28,15 @@ Major version because of the `PlayTrack` delegate change (see API) and how attac
 - **`AudioManagerUsageExample` covers the whole API.** New examples for intensity levels, stems, music that follows the game,
   a pause menu, bank loading, full-control calls and queries, in a tabbed panel that shows what each track is doing.
 
+- **Track filters.** `AudioEvent.FilterTrack(track, lowPass, highPass, fadeDuration)` sweeps a channel's low pass and high
+  pass filters, and `ClearFilter` opens them again. `LowPassTrack` and `HighPassTrack` move one by itself. They stay on the
+  channel through fades, loops, levels, stems and new sounds. 12 dB per octave, no resonance.
+- **Filter fades.** Set `filterFade` to Low Pass or High Pass on a SoundDefinition (or `startFilterFade` on a Stem Set) to sweep a
+  filter over its fade: the new sound opens up as the old one closes down. Off by default.
+  `AudioEventSender` has its own, used when **Use Definition Defaults** is off.
+- The `AudioEventSender` and `AudioEventSenderSFX` inspectors grey out the settings their Sound Definition overrides.
+- The AudioTrack inspector has low pass and high pass sliders.
+
 ### Changed
 - Loop cue timing no longer relies on a single position reading, which for streamed clips can be about 20 ms
   behind what is playing.
@@ -38,8 +47,8 @@ Major version because of the `PlayTrack` delegate change (see API) and how attac
 - Music track sources have the highest voice priority (0, was 128).
 
 ### API
-- The `AudioEventManager.PlayTrack` delegate and `AudioTrack.Play` have two new trailing parameters, `loopCue`
-  and `loopCueFade`. Calls are unaffected; your own methods *subscribed* to `PlayTrack` need them added.
+- The `AudioEventManager.PlayTrack` delegate and `AudioTrack.Play` have four new trailing parameters, `loopCue`,
+  `loopCueFade`, `filterFade` and `filterFadeCutoff`. Calls are unaffected; your own methods *subscribed* to `PlayTrack` need them added.
 
 ### Fixed
 - **Volume and pitch changes made during a crossfade or FadeInOut were ignored.** They now apply straight away to

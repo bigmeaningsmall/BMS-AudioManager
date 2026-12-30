@@ -1,8 +1,8 @@
 using UnityEngine;
 
 /// <summary>
-/// How a track source loops, and the stems it stands in for if it is a Stem Set. Built by AudioTrack from the
-/// SoundDefinition or Stem Set, and carried with the request so a queued play keeps its own.
+/// How a track source loops, its filter fade, and the stems it stands in for if it is a Stem Set. Built by AudioTrack
+/// from the SoundDefinition or Stem Set, and carried with the request so a queued play keeps its own.
 /// </summary>
 public readonly struct LoopSettings
 {
@@ -11,6 +11,8 @@ public readonly struct LoopSettings
     public readonly bool fadeOverlap;   // crossfade the two copies while they overlap
     public readonly StemSet stems;      // null for a single clip
     public readonly float[] stemMix;    // starting volume per stem
+    public readonly FilterFade filterFade;
+    public readonly float filterCutoff; // Hz a filter fade closes to; 0 = automatic
 
     public LoopSettings(bool loop, float cueSeconds = 0f, bool fadeOverlap = false)
     {
@@ -19,13 +21,26 @@ public readonly struct LoopSettings
         this.fadeOverlap = fadeOverlap;
         stems = null;
         stemMix = null;
+        filterFade = FilterFade.None;
+        filterCutoff = 0f;
     }
 
     public LoopSettings(StemSet stems, float[] stemMix) : this(stems.loop, stems.loopCue, stems.loopCueFade)
     {
         this.stems = stems;
         this.stemMix = stemMix;
+        filterFade = stems.startFilterFade;
+        filterCutoff = stems.startFilterCutoff;
     }
+
+    private LoopSettings(LoopSettings other, FilterFade filterFade, float filterCutoff)
+    {
+        this = other;
+        this.filterFade = filterFade;
+        this.filterCutoff = filterCutoff;
+    }
+
+    public LoopSettings WithFilterFade(FilterFade type, float cutoff) => new LoopSettings(this, type, cutoff);
 
     public bool UsesCue => cueSeconds > 0f;
 }
@@ -76,6 +91,9 @@ public class AudioLoopCue : MonoBehaviour
 
     /// <summary>The previous copy still playing out its ending, or null.</summary>
     public AudioSource Tail => tail;
+
+    /// <summary>The next copy, scheduled but not heard yet, or null.</summary>
+    internal AudioSource Next => next;
 
     /// <summary>Clip time (seconds) at which the next copy starts.</summary>
     public float CueTime => source != null && source.clip != null ? source.clip.length - EffectiveCue : 0f;

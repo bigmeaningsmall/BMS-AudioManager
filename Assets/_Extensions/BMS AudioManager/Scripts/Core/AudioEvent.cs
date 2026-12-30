@@ -20,7 +20,7 @@ public static class AudioEvent
     {
         if (def == null) { AudioDebug.LogUsageWarning("[AudioEvent] PlayTrack called with null SoundDefinition."); return; }
         AudioEventManager.PlayTrack(def.TrackType, -1, "", def.volume, def.pitch, def.spatialBlend,
-            def.fadeType, def.fadeDuration, def.fadeTarget, def.loop, 0f, null, "", def.GetRandomClip(), def.minDistance, def.maxDistance, def.loopCue, def.loopCueFade);
+            def.fadeType, def.fadeDuration, def.fadeTarget, def.loop, 0f, null, "", def.GetRandomClip(), def.minDistance, def.maxDistance, def.loopCue, def.loopCueFade, def.filterFade, def.filterFadeCutoff);
     }
 
     /// <summary>
@@ -30,7 +30,7 @@ public static class AudioEvent
     {
         if (def == null) { AudioDebug.LogUsageWarning("[AudioEvent] PlayTrack called with null SoundDefinition."); return; }
         AudioEventManager.PlayTrack(def.TrackType, -1, "", volume, def.pitch, def.spatialBlend,
-            def.fadeType, def.fadeDuration, def.fadeTarget, def.loop, 0f, null, "", def.GetRandomClip(), def.minDistance, def.maxDistance, def.loopCue, def.loopCueFade);
+            def.fadeType, def.fadeDuration, def.fadeTarget, def.loop, 0f, null, "", def.GetRandomClip(), def.minDistance, def.maxDistance, def.loopCue, def.loopCueFade, def.filterFade, def.filterFadeCutoff);
     }
 
     /// <summary>
@@ -40,7 +40,7 @@ public static class AudioEvent
     {
         if (def == null) { AudioDebug.LogUsageWarning("[AudioEvent] PlayTrack called with null SoundDefinition."); return; }
         AudioEventManager.PlayTrack(def.TrackType, -1, "", volume, def.pitch, def.spatialBlend,
-            def.fadeType, fadeDuration, def.fadeTarget, def.loop, 0f, null, "", def.GetRandomClip(), def.minDistance, def.maxDistance, def.loopCue, def.loopCueFade);
+            def.fadeType, fadeDuration, def.fadeTarget, def.loop, 0f, null, "", def.GetRandomClip(), def.minDistance, def.maxDistance, def.loopCue, def.loopCueFade, def.filterFade, def.filterFadeCutoff);
     }
 
     /// <summary>
@@ -51,7 +51,7 @@ public static class AudioEvent
         if (def == null) { AudioDebug.LogUsageWarning("[AudioEvent] PlayTrack called with null SoundDefinition."); return; }
         float spatialBlend = attachTo != null ? 1f : def.spatialBlend;
         AudioEventManager.PlayTrack(def.TrackType, -1, "", def.volume, def.pitch, spatialBlend,
-            def.fadeType, def.fadeDuration, def.fadeTarget, def.loop, 0f, attachTo, "", def.GetRandomClip(), def.minDistance, def.maxDistance, def.loopCue, def.loopCueFade);
+            def.fadeType, def.fadeDuration, def.fadeTarget, def.loop, 0f, attachTo, "", def.GetRandomClip(), def.minDistance, def.maxDistance, def.loopCue, def.loopCueFade, def.filterFade, def.filterFadeCutoff);
     }
 
     /// <summary>
@@ -61,18 +61,22 @@ public static class AudioEvent
     {
         if (def == null) { AudioDebug.LogUsageWarning("[AudioEvent] PlayTrack called with null SoundDefinition."); return; }
         AudioEventManager.PlayTrack(trackType, -1, "", def.volume, def.pitch, def.spatialBlend,
-            def.fadeType, def.fadeDuration, def.fadeTarget, def.loop, 0f, null, "", def.GetRandomClip(), def.minDistance, def.maxDistance, def.loopCue, def.loopCueFade);
+            def.fadeType, def.fadeDuration, def.fadeTarget, def.loop, 0f, null, "", def.GetRandomClip(), def.minDistance, def.maxDistance, def.loopCue, def.loopCueFade, def.filterFade, def.filterFadeCutoff);
     }
 
     /// <summary>
     /// Play a SoundDefinition - full control passthrough (every param explicit).
     /// </summary>
+    /// <param name="filterFade">Leave out to use the definition's own filter fade.</param>
+    /// <param name="filterFadeCutoff">How far a filter fade given here closes, in Hz. 0 = automatic.</param>
     public static void PlayTrackFull(SoundDefinition def, float volume, float pitch, float spatialBlend,
-        FadeType fadeType, float fadeDuration, FadeTarget fadeTarget, bool loop, float delay, Transform attachTo, string eventName)
+        FadeType fadeType, float fadeDuration, FadeTarget fadeTarget, bool loop, float delay, Transform attachTo, string eventName,
+        FilterFade? filterFade = null, float filterFadeCutoff = 0f)
     {
         if (def == null) { AudioDebug.LogUsageWarning("[AudioEvent] PlayTrackFull called with null SoundDefinition."); return; }
         AudioEventManager.PlayTrack(def.TrackType, -1, "", volume, pitch, spatialBlend,
-            fadeType, fadeDuration, fadeTarget, loop, delay, attachTo, eventName, def.GetRandomClip(), def.minDistance, def.maxDistance, def.loopCue, def.loopCueFade);
+            fadeType, fadeDuration, fadeTarget, loop, delay, attachTo, eventName, def.GetRandomClip(), def.minDistance, def.maxDistance, def.loopCue, def.loopCueFade,
+            filterFade ?? def.filterFade, filterFade.HasValue ? filterFadeCutoff : def.filterFadeCutoff);
     }
 
     // ==================== INTENSITY ====================
@@ -263,6 +267,39 @@ public static class AudioEvent
         AudioEventManager.AdjustTrack(trackType, volume, pitch, spatialBlend, fadeDuration, FadeTarget.FadeBoth, loop, 0f, null, "");
     }
     
+    // ==================== FILTER ====================
+    // Filters whatever is on a channel, and anything played on it later, until changed or cleared.
+    // 22000 (low pass) and 10 (high pass) are fully open.
+
+    /// <summary>
+    /// Sweep a channel's low pass and high pass filters to new cutoffs, in Hz.
+    /// </summary>
+    /// <param name="lowPass">Lower is more muffled, e.g. 600 for underwater or behind a door.</param>
+    /// <param name="highPass">Higher is thinner, e.g. 800 for a small radio.</param>
+    public static void FilterTrack(AudioTrackType trackType, float lowPass, float highPass, float fadeDuration = 0f)
+    {
+        if (AudioEventManager.FilterTrack == null) { AudioDebug.LogUsageWarning("[AudioEvent] FilterTrack - no AudioManager in scene yet."); return; }
+        AudioEventManager.FilterTrack(trackType, lowPass, highPass, fadeDuration);
+    }
+
+    /// <summary>
+    /// Sweep only the low pass filter. The high pass stays as it is.
+    /// </summary>
+    public static void LowPassTrack(AudioTrackType trackType, float cutoff, float fadeDuration = 0f)
+        => FilterTrack(trackType, cutoff, -1f, fadeDuration);
+
+    /// <summary>
+    /// Sweep only the high pass filter. The low pass stays as it is.
+    /// </summary>
+    public static void HighPassTrack(AudioTrackType trackType, float cutoff, float fadeDuration = 0f)
+        => FilterTrack(trackType, -1f, cutoff, fadeDuration);
+
+    /// <summary>
+    /// Open both of a channel's filters again.
+    /// </summary>
+    public static void ClearFilter(AudioTrackType trackType, float fadeDuration = 0f)
+        => FilterTrack(trackType, AudioTrackFilter.OPEN_LOW_PASS, AudioTrackFilter.OPEN_HIGH_PASS, fadeDuration);
+
     // SFX playback is SoundDefinition / SoundId only. The legacy string-based PlaySFX / PlaySFX3D /
     // PlayLoopedSFX / PlayRandomSFX overloads were removed with the Resources lookup (bank-only workflow).
 

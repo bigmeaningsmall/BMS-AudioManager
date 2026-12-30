@@ -56,8 +56,8 @@ AudioEvent.PlayTrackFull(forestDef, 0.8f, 1f, 0f, FadeType.Crossfade, 2f, FadeTa
 > made once per play - a looping track repeats the chosen clip, it doesn't reshuffle each loop.
 
 > **Loop cue (BGM, Ambient, Aux1, Aux2):** set `loopCue` / `loopCueFade` on the SoundDefinition and every `AudioEvent`
-> call uses them. When raising `AudioEventManager.PlayTrack` yourself, pass them as the last two arguments,
-> after `minDistance` and `maxDistance`. While a cue is in use `AudioSource.loop` is off - use
+> call uses them. When raising `AudioEventManager.PlayTrack` yourself, pass them after
+> `minDistance` and `maxDistance`, followed by `filterFade` / `filterFadeCutoff`. While a cue is in use `AudioSource.loop` is off - use
 > `AudioTrack.IsSourceLooping(source)` to ask whether a track source loops.
 
 ### Stop Track
@@ -107,6 +107,41 @@ These also work part way through a crossfade: both sounds change together. On a 
 
 Track fades run in real time, so they still work with `Time.timeScale = 0` (e.g. ducking music in a pause menu).
 Delays use game time, so a delayed sound waits until the game resumes.
+
+---
+
+### Filter a Track
+
+Low pass is muffled, high pass is thin. Cutoffs are in Hz.
+
+```csharp
+// Muffled over 1.5 seconds (underwater, behind a door, pause menu)
+AudioEvent.FilterTrack(AudioTrackType.BGM, lowPass: 600f, highPass: 10f, fadeDuration: 1.5f);
+
+// Open again
+AudioEvent.ClearFilter(AudioTrackType.BGM, 1f);
+
+// Move one and leave the other
+AudioEvent.LowPassTrack(AudioTrackType.BGM, 600f, 1.5f);
+AudioEvent.HighPassTrack(AudioTrackType.BGM, 800f, 1.5f);
+
+// Where they are right now, part way through any sweep
+float low = AudioManager.Instance.GetLowPass(AudioTrackType.BGM);
+float high = AudioManager.Instance.GetHighPass(AudioTrackType.BGM);
+```
+
+- The filter belongs to the channel. It carries on through fades, ducking, loops, level changes and stops, and filters
+  anything played there later, until you change or clear it.
+- `22000` (low pass) and `10` (high pass) are fully open. Once open, the audio isn't changed at all.
+- Sweeps move evenly in octaves and run in real time, like track fades.
+
+**Filter fades** sweep the filter as part of a transition. Set **Filter Fade** on the SoundDefinition (see
+[Filter Fades](Usage-Editor-Inspector.md#filter-fades---muffled-or-thin-transitions)) and every play uses it, or ask for one in the call:
+
+```csharp
+AudioEvent.PlayTrackFull(forestDef, 0.8f, 1f, 0f, FadeType.Crossfade, 3f, FadeTarget.FadeVolume, true, 0f, null, "",
+    filterFade: FilterFade.LowPass);
+```
 
 ---
 
@@ -180,7 +215,8 @@ float now = AudioManager.Instance.GetStemNow(AudioTrackType.BGM, "Drums");
   the channel ends it.
 - Stems start and resume 0.2 seconds after being asked, so they can all start on the same sample.
 - Change speed with `AdjustTrack` rather than on an AudioSource. A loop that comes round during a speed change can be up to
-  about 30 ms out; the stems stay together.
+  about 30 ms out. A speed change can now and then leave the stems a few milliseconds apart; they glide back together by
+  themselves, usually within a second or two (longer if a set mixes streamed clips with loaded ones).
 - Every stem uses a voice, even when silent: 4 stems use 4, and 8 while the set loops with a cue or crossfades to another set.
 
 ---
@@ -379,6 +415,11 @@ FadeTarget.FadeVolume  // only volume transitions
 FadeTarget.FadePitch   // only pitch transitions
 FadeTarget.FadeBoth    // both volume and pitch transition
 FadeTarget.Ignore      // instant change, no fading
+
+// Filter to sweep along with a track's fade
+FilterFade.None
+FilterFade.LowPass     // new sound opens up from muffled, old one closes down
+FilterFade.HighPass    // new sound fills in from thin, old one thins out
 ```
 
 ---

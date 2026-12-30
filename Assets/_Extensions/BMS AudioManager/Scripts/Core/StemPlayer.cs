@@ -104,6 +104,7 @@ internal class StemPlayer
     private double nextStart, nextOrigin;
     private double lastTime = -1;
     private readonly PlaybackClock clock = new PlaybackClock();
+    private StemAligner aligner, tailAligner;   // keep the stems together through speed changes
 
     /// <param name="source">The source the track created for the set's longest stem.</param>
     /// <param name="mix">Starting volume of each stem in the set.</param>
@@ -130,6 +131,8 @@ internal class StemPlayer
         length = Length(leader.stem.clip);
         cue = Math.Min(set.loopCue, length * 0.5); // never more than two loops at once
         fadeOverlap = set.loopCueFade && cue > 0;
+        aligner = CreateAligner();
+        tailAligner = CreateAligner();
 
         foreach (Layer layer in layers)
         {
@@ -140,6 +143,8 @@ internal class StemPlayer
         Load();
         Apply();
     }
+
+    private StemAligner CreateAligner() => new StemAligner(layers.Length, Array.IndexOf(layers, leader), wraps ? length : 0);
 
     private static double Length(AudioClip clip) => (double)clip.samples / clip.frequency;
 
@@ -169,7 +174,7 @@ internal class StemPlayer
         }
     }
 
-    /// <summary>All stems change pitch in one go, so they stay together.</summary>
+    /// <summary>Changes the speed of every stem, then has them checked as one can end up slightly behind.</summary>
     public void SetPitch(float value)
     {
         if (value == pitch && value == leader.source.pitch) return;
@@ -183,6 +188,20 @@ internal class StemPlayer
             layer.source.pitch = value;
             if (layer.next != null) layer.next.pitch = value;
             if (layer.tail != null) layer.tail.pitch = value;
+        }
+        aligner.Check(Array.ConvertAll(layers, l => l.source), value);
+        if (leader.tail != null) tailAligner.Check(Array.ConvertAll(layers, l => l.tail), value);
+    }
+
+    /// <summary>Filters every stem, along with the next loop and the ending of the last one.</summary>
+    public void SetFilter(float lowPass, float highPass, bool silent)
+    {
+        silent |= IsStarting;
+        foreach (Layer layer in layers)
+        {
+            AudioTrackFilter.Set(layer.source, lowPass, highPass, silent);
+            AudioTrackFilter.Set(layer.tail, lowPass, highPass, silent);
+            AudioTrackFilter.Set(layer.next, lowPass, highPass, true);
         }
     }
 
@@ -307,6 +326,11 @@ internal class StemPlayer
         {
             if (nextReady && now >= nextStart) HandOver();
             FollowPosition(now);
+            if (exact && now >= startAt)
+            {
+                aligner.Tick(now);
+                tailAligner.Tick(now);
+            }
             foreach (Layer layer in layers) layer.Update(time, this);
             UpdateTails();
             UpdateLoop(now);
@@ -392,6 +416,8 @@ internal class StemPlayer
         CancelNext();
         startPosition = position;
         clock.Reset();
+        aligner.Stop();
+        tailAligner.Stop();
         ScheduleTogether(at =>
         {
             startAt = at;
@@ -456,6 +482,10 @@ internal class StemPlayer
             layer.source = layer.next;
             layer.next = null;
         }
+        // This one's stems start together, but the last one's may still be getting there
+        tailAligner.Stop();
+        (aligner, tailAligner) = (tailAligner, aligner);
+
         nextReady = false;
         startAt = nextStart;
         origin = nextOrigin;

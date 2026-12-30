@@ -91,7 +91,7 @@ public class AudioTrack : MonoBehaviour
     private MovingValue outgoingVolume, outgoingPitch;  // level the outgoing source is fading out from
 
     /// <summary>A value that glides to a new target over time.</summary>
-    private struct MovingValue
+    internal struct MovingValue
     {
         private float from, elapsed, duration;
 
@@ -173,7 +173,8 @@ public class AudioTrack : MonoBehaviour
     /// </summary>
     public void Play(int trackNumber, string trackName, float volume, float pitch, float spatialBlend,
                      FadeType fadeType, float fadeDuration, FadeTarget fadeTarget, bool loop, Transform attachTo, AudioClip directClip = null,
-                     float minDistance = 1f, float maxDistance = 500f, float loopCue = 0f, bool loopCueFade = false)
+                     float minDistance = 1f, float maxDistance = 500f, float loopCue = 0f, bool loopCueFade = false,
+                     FilterFade filterFade = FilterFade.None, float filterFadeCutoff = 0f)
     {
         AudioDebug.Log($"[Track] Play called - Current State: {currentState}, FadeType: {fadeType}");
 
@@ -194,6 +195,7 @@ public class AudioTrack : MonoBehaviour
         LoopSettings loopSettings = SupportsLoopCue
             ? new LoopSettings(loop, loopCue, loopCueFade)
             : new LoopSettings(loop);
+        loopSettings = loopSettings.WithFilterFade(filterFade, filterFadeCutoff);
         PlayClip(clip, volume, pitch, spatialBlend, fadeType, fadeDuration, fadeTarget, loopSettings, attachTo, minDistance, maxDistance);
     }
 
@@ -300,6 +302,7 @@ public class AudioTrack : MonoBehaviour
             if (mainSource != null)
             {
                 ResumeSource(mainSource); // Make sure it's unpaused
+                OpenFilterFade(mainSource, fadeDuration);
                 currentState = AudioTrackState.FadeFromPause;
                 mainCoroutine = StartCoroutine(FadeFromPause(fadeDuration, fadeTarget));
             }
@@ -408,6 +411,9 @@ public class AudioTrack : MonoBehaviour
             currentState = AudioTrackState.Stopped;
             return;
         }
+
+        // It may have been paused part way through a fade to stop
+        OpenFilterFade(mainSource, fadeDuration);
 
         if (fadeDuration <= 0f)
         {
@@ -657,14 +663,14 @@ public class AudioTrack : MonoBehaviour
             outgoingSource = cueSource;
             cueSource = null;
             float remainingDuration = RemainingFadeDuration(outgoingSource, fadeDuration);
-            outgoingCoroutine = StartCoroutine(FadeOutAndDestroy(remainingDuration, fadeTarget));
+            outgoingCoroutine = StartCoroutine(FadeOutAndDestroy(remainingDuration, fadeTarget, loop));
         }
         else if (mainSource != null)
         {
             outgoingSource = mainSource;
             mainSource = null;
             float remainingDuration = RemainingFadeDuration(outgoingSource, fadeDuration);
-            outgoingCoroutine = StartCoroutine(FadeOutAndDestroy(remainingDuration, fadeTarget));
+            outgoingCoroutine = StartCoroutine(FadeOutAndDestroy(remainingDuration, fadeTarget, loop));
         }
 
         // Create new cue source for the new track
@@ -676,6 +682,7 @@ public class AudioTrack : MonoBehaviour
         ApplyRolloff(cueSource, spatialBlend);
         SetVolume(cueSource, (fadeTarget == FadeTarget.FadeVolume || fadeTarget == FadeTarget.FadeBoth) ? 0f : volume);
         SetPitch(cueSource, (fadeTarget == FadeTarget.FadePitch || fadeTarget == FadeTarget.FadeBoth) ? 0f : pitch);
+        StartFilterFade(cueSource, loop, fadeDuration);
         PlaySource(cueSource);
 
         // Start fade in on new cue
@@ -715,6 +722,7 @@ public class AudioTrack : MonoBehaviour
             // Resume cue fade from its current volume toward its target at the original rate
             float remainingIn = fadeDuration * (1f - Mathf.Clamp01(GetVolume(cueSource) / Mathf.Max(targetVolume, 0.001f)));
             remainingIn = Mathf.Max(remainingIn, 0.05f);
+            OpenFilterFade(cueSource, remainingIn);
             currentState = AudioTrackState.Crossfading;
             cueCoroutine = StartCoroutine(FadeInCue(remainingIn, fadeTarget, targetVolume, targetPitch));
 
@@ -737,7 +745,7 @@ public class AudioTrack : MonoBehaviour
                 if (outgoingSource != null)
                 {
                     float remainingFadeOut = RemainingFadeDuration(outgoingSource, fadeDuration);
-                    outgoingCoroutine = StartCoroutine(FadeOutAndDestroy(remainingFadeOut, fadeTarget));
+                    outgoingCoroutine = StartCoroutine(FadeOutAndDestroy(remainingFadeOut, fadeTarget, loop));
                 }
 
                 cueSource = CreateAudioSource(attachTo, clip);
@@ -748,6 +756,7 @@ public class AudioTrack : MonoBehaviour
                 ApplyRolloff(cueSource, spatialBlend);
                 SetVolume(cueSource, (fadeTarget == FadeTarget.FadeVolume || fadeTarget == FadeTarget.FadeBoth) ? 0f : volume);
                 SetPitch(cueSource, (fadeTarget == FadeTarget.FadePitch || fadeTarget == FadeTarget.FadeBoth) ? 0f : pitch);
+                StartFilterFade(cueSource, loop, fadeDuration);
                 PlaySource(cueSource);
 
                 currentState = AudioTrackState.Crossfading;
@@ -798,8 +807,9 @@ public class AudioTrack : MonoBehaviour
         mainSource.clip = clip;
         ApplyLoop(mainSource, loop);
         ApplyRolloff(mainSource, spatialBlend);
+        StartFilterFade(mainSource, loop, fadeDuration);
     
-        if (fadeTarget == FadeTarget.Ignore || fadeDuration <= 0)
+        if ((fadeTarget == FadeTarget.Ignore && loop.filterFade == FilterFade.None) || fadeDuration <= 0)
         {
             AudioDebug.Log("[DEBUG] Taking INSTANT play path");
             // Instant play
@@ -859,7 +869,7 @@ public class AudioTrack : MonoBehaviour
             outgoingSource = mainSource;
             mainSource = null;
             // Start fade out on the outgoing source
-            outgoingCoroutine = StartCoroutine(FadeOutAndDestroy(fadeDuration, fadeTarget));
+            outgoingCoroutine = StartCoroutine(FadeOutAndDestroy(fadeDuration, fadeTarget, loop));
         }
 
         // Create new cue source
@@ -873,6 +883,7 @@ public class AudioTrack : MonoBehaviour
         // Set initial fade values
         SetVolume(cueSource, (fadeTarget == FadeTarget.FadeVolume || fadeTarget == FadeTarget.FadeBoth) ? 0f : volume);
         SetPitch(cueSource, (fadeTarget == FadeTarget.FadePitch || fadeTarget == FadeTarget.FadeBoth) ? 0f : pitch);
+        StartFilterFade(cueSource, loop, fadeDuration);
         PlaySource(cueSource);
 
         currentState = AudioTrackState.Crossfading;
@@ -1042,12 +1053,13 @@ public class AudioTrack : MonoBehaviour
     }
     
     // Works on outgoingSource rather than a captured source: a loop cue can swap in the next copy mid-fade.
-    private IEnumerator FadeOutAndDestroy(float duration, FadeTarget fadeTarget)
+    private IEnumerator FadeOutAndDestroy(float duration, FadeTarget fadeTarget, LoopSettings incoming = default)
     {
         if (outgoingSource == null) yield break;
         
         float elapsed = 0f;
         StartOutgoingFade();
+        CloseFilterFade(outgoingSource, incoming, duration);
         
         while (elapsed < duration && outgoingSource != null)
         {
@@ -1108,6 +1120,7 @@ public class AudioTrack : MonoBehaviour
         {
             float elapsed = 0f;
             StartOutgoingFade();
+            CloseFilterFade(outgoingSource, loop, fadeOutDuration);
 
             while (elapsed < fadeOutDuration && outgoingSource != null)
             {
@@ -1131,6 +1144,7 @@ public class AudioTrack : MonoBehaviour
             pitch = cuePitch.Target;
             if (fadeTarget != FadeTarget.FadeVolume && fadeTarget != FadeTarget.FadeBoth) SetVolume(cueSource, volume);
             if (fadeTarget != FadeTarget.FadePitch && fadeTarget != FadeTarget.FadeBoth) SetPitch(cueSource, pitch);
+            StartFilterFade(cueSource, loop, fadeInDuration);
             PlaySource(cueSource);
 
             // PROMOTE CUE TO MAIN RIGHT AWAY - prevents bypass issues
@@ -1243,6 +1257,10 @@ public class AudioTrack : MonoBehaviour
         if (mainSource != null) { mainVol = GetVolume(mainSource); mainPit = mainSource.pitch; }
         if (cueSource != null) { cueVol = GetVolume(cueSource); cuePit = cueSource.pitch; }
         if (outgoingSource != null) { outVol = GetVolume(outgoingSource); outPit = outgoingSource.pitch; }
+
+        CloseFilterFade(mainSource, playingSettings, duration);
+        CloseFilterFade(cueSource, playingSettings, duration);
+        CloseFilterFade(outgoingSource, playingSettings, duration);
 
         AudioDebug.Log($"[Track] Fading all sources to stop over {duration}s");
 
@@ -1422,6 +1440,8 @@ public class AudioTrack : MonoBehaviour
         copy.clip = source.clip;
         copy.loop = false;
         copy.pitch = source.pitch;
+        AudioTrackFilter.CopyFade(source, copy);
+        UpdateFilter(copy, 0f, true);
         return copy;
     }
 
@@ -1431,6 +1451,7 @@ public class AudioTrack : MonoBehaviour
         if (mainSource == oldSource) mainSource = newSource;
         else if (cueSource == oldSource) cueSource = newSource;
         else if (outgoingSource == oldSource) outgoingSource = newSource;
+        AudioTrackFilter.CopyFade(oldSource, newSource);
         AudioDebug.Log($"[Track] Loop cue - next copy of {newSource.clip.name} started");
     }
 
@@ -1512,7 +1533,7 @@ public class AudioTrack : MonoBehaviour
 
         float spatialBlend = attachTo != null ? 1f : def.spatialBlend;
         Play(-1, "", def.volume, def.pitch, spatialBlend, def.fadeType, def.fadeDuration, def.fadeTarget, def.loop,
-            attachTo, def.GetClip(), def.minDistance, def.maxDistance, def.loopCue, def.loopCueFade);
+            attachTo, def.GetClip(), def.minDistance, def.maxDistance, def.loopCue, def.loopCueFade, def.filterFade, def.filterFadeCutoff);
 
         intensitySet = set;
         intensityAttachTo = attachTo;
@@ -1827,6 +1848,103 @@ public class AudioTrack : MonoBehaviour
 
     #endregion
 
+    // ==================== FILTER ====================
+    #region FILTER
+
+    // The track's own filter, in octaves. It stays on whatever plays here until it is cleared.
+    private MovingValue filterLow = new MovingValue(AudioTrackFilter.ToOctaves(AudioTrackFilter.OPEN_LOW_PASS));
+    private MovingValue filterHigh = new MovingValue(AudioTrackFilter.ToOctaves(AudioTrackFilter.OPEN_HIGH_PASS));
+
+    private LoopSettings playingSettings;   // of the sound last started, for its filter fade when it stops
+
+    /// <summary>The track's low pass cutoff right now, in Hz. 22000 is fully open.</summary>
+    public float LowPass => AudioTrackFilter.ToHz(filterLow.Value);
+
+    /// <summary>The track's high pass cutoff right now, in Hz. 10 is fully open.</summary>
+    public float HighPass => AudioTrackFilter.ToHz(filterHigh.Value);
+
+    /// <summary>
+    /// Filter everything on this track, now and later, until it is changed or cleared. Separate from volume and
+    /// pitch, so it carries on through fades, ducking, loops and new sounds.
+    /// </summary>
+    /// <param name="lowPass">Cutoff in Hz: lower is more muffled. 22000 is off, negative leaves it as it is.</param>
+    /// <param name="highPass">Cutoff in Hz: higher is thinner. 10 is off, negative leaves it as it is.</param>
+    /// <param name="fadeDuration">Seconds to sweep there.</param>
+    public void SetFilter(float lowPass, float highPass, float fadeDuration = 0f)
+    {
+        if (lowPass >= 0f) filterLow.MoveTo(AudioTrackFilter.ToOctaves(lowPass), fadeDuration);
+        if (highPass >= 0f) filterHigh.MoveTo(AudioTrackFilter.ToOctaves(highPass), fadeDuration);
+    }
+
+    // LateUpdate so this frame's fades have already started
+    private void LateUpdate()
+    {
+        float time = FadeDeltaTime;
+        filterLow.Advance(time);
+        filterHigh.Advance(time);
+
+        // Filter fades hold while stems are about to start, as volume fades do
+        UpdateFilter(mainSource, IsStarting(mainSource) ? 0f : time);
+        float transition = IsStarting(cueSource) ? 0f : time;
+        UpdateFilter(cueSource, transition);
+        UpdateFilter(outgoingSource, transition);
+        UpdateFilter(readySource, 0f, true);
+    }
+
+    /// <summary>Applies the track's filter and the source's own filter fade to a source and its loop copies or stems.</summary>
+    /// <param name="silent">The source hasn't been heard yet, so it can start filtered rather than glide there.</param>
+    private void UpdateFilter(AudioSource source, float time, bool silent = false)
+    {
+        if (source == null) return;
+
+        float low = LowPass, high = HighPass;
+        if (source.TryGetComponent(out AudioTrackFilter filter))
+        {
+            filter.AdvanceFade(time);
+            low = Mathf.Min(low, filter.FadeLowPass);
+            high = Mathf.Max(high, filter.FadeHighPass);
+        }
+        else if (AudioTrackFilter.IsOpen(low, high)) return; // never filtered
+
+        if (StemsOf(source) is StemPlayer stems)
+        {
+            stems.SetFilter(low, high, silent);
+            return;
+        }
+
+        AudioTrackFilter.Set(source, low, high, silent);
+        if (!source.TryGetComponent(out AudioLoopCue cue)) return;
+        AudioTrackFilter.Set(cue.Tail, low, high, false);
+        AudioTrackFilter.Set(cue.Next, low, high, true);
+    }
+
+    /// <summary>Starts a new sound filtered and opens it up, if it has a filter fade. Call before playing it.</summary>
+    private void StartFilterFade(AudioSource source, LoopSettings settings, float duration)
+    {
+        playingSettings = settings;
+        if (settings.filterFade == FilterFade.None || duration <= 0f) return;
+
+        AudioTrackFilter filter = AudioTrackFilter.Of(source);
+        filter.FadeClosed(settings.filterFade, settings.filterCutoff, 0f);
+        filter.FadeOpen(duration);
+        UpdateFilter(source, 0f, true);
+    }
+
+    /// <summary>Closes the filter on a sound that is fading out, if the settings have a filter fade.</summary>
+    private static void CloseFilterFade(AudioSource source, LoopSettings settings, float duration)
+    {
+        if (source != null && settings.filterFade != FilterFade.None)
+            AudioTrackFilter.Of(source).FadeClosed(settings.filterFade, settings.filterCutoff, duration);
+    }
+
+    /// <summary>Opens a sound's filter again after its fade out was interrupted.</summary>
+    private static void OpenFilterFade(AudioSource source, float duration)
+    {
+        if (source != null && source.TryGetComponent(out AudioTrackFilter filter)) filter.FadeOpen(duration);
+    }
+
+    #endregion
+
     // ==================== HELPER METHODS ====================
     #region HELPER METHODS
 
@@ -1923,8 +2041,9 @@ public class AudioTrack : MonoBehaviour
     
         // Simple naming: ClipName (Type)
         audioObj.name = $"{clipName} ({trackTypeName})";
-    
-        return audioObj.GetComponent<AudioSource>();
+
+        if (createdSource != null) UpdateFilter(createdSource, 0f, true);
+        return createdSource;
     }
 
     /// <summary>

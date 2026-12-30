@@ -39,6 +39,10 @@ public class StemSet : ScriptableObject
     public FadeType startFadeType = FadeType.Crossfade;
     [Tooltip("Seconds to fade in when the set starts.")]
     [Range(0f, 10f)] public float startFade = 1f;
+    [Tooltip("Also sweep a filter over the start fade. Low Pass opens this set up from muffled while the old sound closes down; High Pass fills it in from thin while the old one thins out.")]
+    public FilterFade startFilterFade = FilterFade.None;
+    [Tooltip("How far the filter closes, in Hz. 0 = automatic (200 for Low Pass, 3000 for High Pass).")]
+    [Range(0f, 22000f)] public float startFilterCutoff = 0f;
 
     public bool loop = true;
     [Tooltip("Seconds before the end of the stems at which the next loop starts, so the endings overlap the new beginning. 0 = loop at the end.")]

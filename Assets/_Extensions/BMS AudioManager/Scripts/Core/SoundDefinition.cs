@@ -66,6 +66,10 @@ public class SoundDefinition : ScriptableObject
     public FadeType fadeType = FadeType.FadeInOut;
     [Range(0f, 10f)] public float fadeDuration = 0.5f;
     public FadeTarget fadeTarget = FadeTarget.FadeBoth;
+    [Tooltip("Tracks only. Also sweep a filter over the fade. Low Pass opens this sound up from muffled while the old one closes down; High Pass fills it in from thin while the old one thins out.")]
+    public FilterFade filterFade = FilterFade.None;
+    [Tooltip("How far the filter closes, in Hz. 0 = automatic (200 for Low Pass, 3000 for High Pass).")]
+    [Range(0f, 22000f)] public float filterFadeCutoff = 0f;
 
     [Header("SFX Variation (one-shots only)")]
     [Tooltip("These are applied by PlaySFX one-shots. Track playback ignores them.")]

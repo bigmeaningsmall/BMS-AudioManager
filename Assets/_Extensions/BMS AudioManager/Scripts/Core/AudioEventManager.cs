@@ -35,7 +35,7 @@ public static class AudioEventManager
 {
     
     //define a delegate for audio events - type of track is defined ion the parameters
-    public delegate void AudioEvent_PlayAudio_Track(AudioTrackType trackType, int trackIndex, string trackName, float volume, float pitch, float spatialBlend, FadeType fadeType, float fadeDuration, FadeTarget fadeTarget, bool loop, float delay, Transform attachTo, string eventName, AudioClip directClip = null, float minDistance = 1f, float maxDistance = 500f, float loopCue = 0f, bool loopCueFade = false);
+    public delegate void AudioEvent_PlayAudio_Track(AudioTrackType trackType, int trackIndex, string trackName, float volume, float pitch, float spatialBlend, FadeType fadeType, float fadeDuration, FadeTarget fadeTarget, bool loop, float delay, Transform attachTo, string eventName, AudioClip directClip = null, float minDistance = 1f, float maxDistance = 500f, float loopCue = 0f, bool loopCueFade = false, FilterFade filterFade = FilterFade.None, float filterFadeCutoff = 0f);
     public delegate void AudioEvent_StopAudio_Track(AudioTrackType trackType, float fadeDuration, FadeTarget fadeTarget, float delay, string eventName);
     public delegate void AudioEvent_PauseAudio_Track(AudioTrackType trackType, float fadeDuration, FadeTarget fadeTarget, float delay, string eventName);
     public delegate void AudioEvent_AdjustAudio_Track(AudioTrackType trackType, float volume, float pitch, float spatialBlend, float fadeDuration, FadeTarget fadeTarget, bool loop, float delay, Transform attachTo, string eventName);
@@ -44,6 +44,7 @@ public static class AudioEventManager
     public delegate void AudioEvent_SetIntensity(AudioTrackType trackType, int level, float fadeDuration);
     public delegate void AudioEvent_PlayStems(StemSet set, int level, Transform attachTo);
     public delegate void AudioEvent_SetStem(AudioTrackType trackType, string stemName, float volume, float fadeDuration);
+    public delegate void AudioEvent_FilterTrack(AudioTrackType trackType, float lowPass, float highPass, float fadeDuration);
     
     // Define a delegate for audio events - SFX
 
@@ -70,6 +71,8 @@ public static class AudioEventManager
     public static AudioEvent_PlayStems PlayStems;
     // fading one stem of the stem set that is playing
     public static AudioEvent_SetStem SetStem;
+    // sweeping a track's low pass and high pass filters
+    public static AudioEvent_FilterTrack FilterTrack;
     
     
     // --- Events --- SFX - OneShots

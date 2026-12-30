@@ -10,7 +10,7 @@ using UnityEngine;
 ///   - its right-click [ContextMenu] entry on this component.
 ///
 /// CONTENTS
-///   1. Tracks          play, stop, pause, adjust, full control
+///   1. Tracks          play, stop, pause, adjust, filter, full control
 ///   2. Adaptive music  intensity sets, stem sets, music that follows the game
 ///   3. SFX             one-shots, 3D, loops, full control, pause and stop all
 ///   4. Game patterns   ducking under dialogue, pause menu
@@ -27,7 +27,7 @@ using UnityEngine;
 ///   - Tracks (BGM/Ambient/Dialogue/Aux) are CHANNELS. Play puts a sound on a channel; Stop/Pause/
 ///     Adjust act on the channel (take an AudioTrackType), not a specific clip.
 ///   - SFX are fire-and-forget one-shots; the definition's clip + variations form the random pool.
-///   - A SoundDefinition carries its own defaults (volume/pitch/fade/3D/variation/loop cue), so most
+///   - A SoundDefinition carries its own defaults (volume/pitch/fades/3D/variation/loop cue), so most
 ///     calls are one-liners. Its fade type decides between a crossfade and fade out, then in.
 ///   - Pass a SoundId (typed key, its bank must be loaded) or a SoundDefinition reference (always plays).
 ///   - Call AudioEvent from Start or later. In Awake the AudioManager may not be ready yet.
@@ -132,7 +132,14 @@ public class AudioManagerUsageExample : MonoBehaviour
         attachTo: null,
         eventName: "Example");             // only a label, shown by AudioTrackParameterDisplay
 
-    // Stop, pause and adjust work on the channel, whatever is playing on it
+    // A filter fade: opens up from muffled while the sound it replaces closes down. Usually set on the
+    // definition (Filter Fade), so every call uses it.
+    [ContextMenu("Track/Play with a low pass filter fade")]
+    private void PlayTrackFilterFade() => AudioEvent.PlayTrackFull(
+        trackDef, trackDef.volume, trackDef.pitch, trackDef.spatialBlend, FadeType.Crossfade, 3f, FadeTarget.FadeVolume,
+        trackDef.loop, 0f, null, "Example", filterFade: FilterFade.LowPass); // or HighPass
+
+    // Stop, pause, adjust and filter work on the channel, whatever is playing on it
 
     [ContextMenu("Control/Stop BGM (1.5s fade)")]
     private void StopBGM() => AudioEvent.StopTrack(AudioTrackType.BGM, 1.5f);
@@ -158,6 +165,21 @@ public class AudioManagerUsageExample : MonoBehaviour
 
     [ContextMenu("Control/Reset BGM volume + pitch")]
     private void ResetVolumePitch() => AudioEvent.AdjustTrack(AudioTrackType.BGM, musicVolume, 1f, 1f);
+
+    // Filters stay on the channel, for later sounds too, until changed or cleared. In Hz: 22000 and 10 are fully open.
+
+    [ContextMenu("Filter/Muffle BGM (underwater, behind a door)")]
+    private void MuffleBGM() => AudioEvent.FilterTrack(AudioTrackType.BGM, lowPass: 500f, highPass: 10f, fadeDuration: 1.5f);
+
+    [ContextMenu("Filter/Thin BGM (small radio)")]
+    private void ThinBGM() => AudioEvent.FilterTrack(AudioTrackType.BGM, lowPass: 4000f, highPass: 600f, fadeDuration: 1.5f);
+
+    [ContextMenu("Filter/Clear BGM")]
+    private void ClearBGMFilter() => AudioEvent.ClearFilter(AudioTrackType.BGM, 1f);
+
+    // One filter by itself, following a value. Call it as often as you like. Here far away is muffled.
+    private void FilterByDistance(float distance, float maxDistance)
+        => AudioEvent.LowPassTrack(AudioTrackType.BGM, Mathf.Lerp(22000f, 500f, distance / maxDistance), 0.1f);
 
     // ============================================================ 2. ADAPTIVE MUSIC
     // Fade time and whether changes wait for the next beat or bar are set on the assets.
@@ -326,7 +348,7 @@ public class AudioManagerUsageExample : MonoBehaviour
         duckRoutine = null;
     }
 
-    // Freezes the game, SFX and dialogue, and keeps quieter music going. Track fades still run at
+    // Freezes the game, SFX and dialogue, and keeps quieter, muffled music going. Track fades still run at
     // timeScale 0, and SFX played while paused (menu clicks) are heard.
     [ContextMenu("Pattern/Toggle pause menu")]
     private void TogglePauseMenu()
@@ -336,6 +358,8 @@ public class AudioManagerUsageExample : MonoBehaviour
 
         AudioManager.Instance.PauseAllSFX(gamePaused);
         UpdateMusicVolume(0.5f);
+        if (gamePaused) AudioEvent.LowPassTrack(AudioTrackType.BGM, 800f, 0.5f);
+        else AudioEvent.ClearFilter(AudioTrackType.BGM, 0.5f);
 
         // PauseTrack is a toggle, so only call it when it will do what we want
         AudioTrackState dialogue = GetState(AudioTrackType.Dialogue);
@@ -463,6 +487,7 @@ public class AudioManagerUsageExample : MonoBehaviour
         if (Button("Play ambient 3D (attached)", ambientTrack != SoundId.None)) PlayAmbient3D();
         if (Button("Play via SoundDefinition ref", trackDef != null)) PlayTrackByRef();
         if (Button("Play ref with a 3s fade", trackDef != null)) PlayTrackSlowFade();
+        if (Button("Play ref with a filter fade (3s)", trackDef != null)) PlayTrackFilterFade();
         if (Button("Play ref on Aux2", trackDef != null)) PlayTrackOnAux2();
         if (Button("Play ref, full control (1s delay)", trackDef != null)) PlayTrackFull();
         if (Button($"Play (smart: {quickTestId})", quickTestId != SoundId.None)) PlaySmart();
@@ -476,6 +501,12 @@ public class AudioManagerUsageExample : MonoBehaviour
         if (Button("Adjust BGM volume + pitch")) AdjustVolumePitch();
         if (Button("Reset BGM volume + pitch")) ResetVolumePitch();
         if (Button("Log music position")) LogMusicPosition();
+
+        Title("Filter (channel)");
+        GUILayout.Label($"BGM low pass {AudioManager.Instance.GetLowPass(AudioTrackType.BGM):F0} Hz, high pass {AudioManager.Instance.GetHighPass(AudioTrackType.BGM):F0} Hz");
+        if (Button("Muffle BGM")) MuffleBGM();
+        if (Button("Thin BGM out")) ThinBGM();
+        if (Button("Clear BGM filter")) ClearBGMFilter();
     }
 
     private void AdaptiveTab()
