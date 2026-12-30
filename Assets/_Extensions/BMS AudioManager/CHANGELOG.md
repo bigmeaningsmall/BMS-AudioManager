@@ -6,7 +6,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [4.0.0] - 2026-12-30
 
-Adaptive music: loop cues, synced intensity levels, stems and filters. Plus readiness fixes for dropping the package into new projects.
+Adaptive music: loop cues, synced intensity levels, stems and filters. Plus fixes to pausing, fading and attached sounds.
 Major version because of the `PlayTrack` delegate change (see API) and how attached sounds and fades behave (see Changed).
 
 ### Added
@@ -19,15 +19,14 @@ Major version because of the `PlayTrack` delegate change (see API) and how attac
   level at the same position in the music. The AudioTrack inspector has a button per level while a set plays.
 - **Beat and bar-aligned switching.** An Intensity Set's **Switch On** can be Next Beat or Next Bar, using its tempo
   and beats per bar. The crossfade is timed to finish on the line. Its inspector checks the loop is whole bars.
-- `Rhythm Test Set` and the `IntensityTest` example component for trying it out.
+- `Rhythm Test Set` and the `IntensityTest` example component for trying it out, set up in the Demo5 scene.
 - **Stem Sets.** A `StemSet` asset holds the layers of one arrangement, which play in time with each other. Each level is a
   mix of stem volumes. `AudioEvent.PlayStems(set)` starts it, `SetIntensity` changes level, and
   `AudioEvent.SetStem(track, "Drums", volume)` fades one stem, all optionally on the next beat or bar. The AudioTrack inspector has
   level buttons and a slider per stem while one plays.
-- `Stem Test Set` and the `StemTest` example component for trying it out.
+- `Stem Test Set` and the `StemTest` example component for trying it out, also in Demo5.
 - **`AudioManagerUsageExample` covers the whole API.** New examples for intensity levels, stems, music that follows the game,
   a pause menu, bank loading, full-control calls and queries, in a tabbed panel that shows what each track is doing.
-
 - **Track filters.** `AudioEvent.FilterTrack(track, lowPass, highPass, fadeDuration)` sweeps a channel's low pass and high
   pass filters, and `ClearFilter` opens them again. `LowPassTrack` and `HighPassTrack` move one by itself. They stay on the
   channel through fades, loops, levels, stems and new sounds. 12 dB per octave, no resonance.
@@ -36,15 +35,20 @@ Major version because of the `PlayTrack` delegate change (see API) and how attac
   `AudioEventSender` has its own, used when **Use Definition Defaults** is off.
 - The `AudioEventSender` and `AudioEventSenderSFX` inspectors grey out the settings their Sound Definition overrides.
 - The AudioTrack inspector has low pass and high pass sliders.
+- `SplineFollower` can **find its target by tag** (`findTargetByTag`, `targetTag`, default `"Player"`). It keeps
+  looking until an object with the tag exists, so a player spawned after the scene starts is picked up, and
+  finds it again after a respawn.
 
 ### Changed
-- Loop cue timing no longer relies on a single position reading, which for streamed clips can be about 20 ms
-  behind what is playing.
 - Attached sounds follow their target through a new `AudioFollow` component instead of being its child. If the
   target is destroyed or deactivated, one-shots finish where it was and looping sounds end with it.
 - Track fades run in real time, so `Time.timeScale` no longer slows or stops them. They hold while
   `AudioListener.pause` is on. Event and SFX delays still use game time.
 - Music track sources have the highest voice priority (0, was 128).
+- **`SimplifiedSplineFollower` is merged into `SplineFollower`**, so the prefab and the demo scenes use the same
+  component. `SplineFollower` now uses `SplineUtilities` and `SplineSleepManager` (sleep settings live under
+  **Sleep Manager**), keeps its inside-closed-spline modes and entering transition, and has the extra gizmo
+  toggles. See Upgrading.
 
 ### API
 - The `AudioEventManager.PlayTrack` delegate and `AudioTrack.Play` have four new trailing parameters, `loopCue`,
@@ -61,16 +65,31 @@ Major version because of the `PlayTrack` delegate change (see API) and how attac
   with nothing playing. Playing on an already destroyed object now logs a warning instead of throwing.
 - **Music could drop out when many SFX were playing**, because it had the same voice priority as they did.
 - `AudioListener.pause` no longer removes playing SFX or ends one-shot tracks.
-- Playing another track while a FadeInOut
- was still fading in marked the crossfade as finished too early, so
-  the next request could cut it off.
+- Playing another track while a FadeInOut was still fading in marked the crossfade as finished too early,
+  so the next request could cut it off.
 - Adjusting volume while a FadeInOut was still fading in no longer gets overridden by the fade in.
 - Pausing during a FadeInOut's fade out no longer leaves the track silent after resuming.
-- **Projects without `com.unity.splines` no longer fail to compile.** The spline scripts are in their own
-  assembly (`BMS.AudioManager.Splines`) that only builds when the Splines package is installed.
 - **Compiles on Unity 6.3.** `FindObjectsByType<T>()` with no arguments only exists from Unity 6.4, so on 6.3
   the spline followers and `AudioManager` failed with CS1501. Older versions now pass
   `FindObjectsSortMode.None`.
+
+### Upgrading from 3.x
+- **If your project has its own sounds, untick these in the import dialog.** The package includes the demo's sound library, which would overwrite yours:
+  `SoundDefinitions`, `SoundDefinitions-User`, `SoundBanks`, `Scripts/Generated` and `SoundGeneratorSettings`.
+  The example sets are in `SoundDefinitions-User`; to try them, import the package into an empty project.
+- **Check the AudioManager prefab afterwards.** Mixer groups or startup banks you set on the prefab itself (rather than in a scene) are reset.
+- **Replace `SimplifiedSplineFollower` with `SplineFollower`** in your scenes, then delete `Scripts/Spline/SimplifiedSplineFollower.cs`.
+  Importing over 3.x leaves that file behind. If you remove the old package first, the component becomes a missing script.
+- **Subscribed your own method to `AudioEventManager.PlayTrack`?** Add the four new parameters (see API).
+- **Code that looks for an attached sound among the target's children** won't find it any more (see Changed).
+
+## [3.2.0] - 2026-10-16
+
+Readiness fixes for dropping the package into new projects. No API changes.
+
+### Fixed
+- **Projects without `com.unity.splines` no longer fail to compile.** The spline scripts are in their own
+  assembly (`BMS.AudioManager.Splines`) that only builds when the Splines package is installed.
 - **Spline followers no longer go the long way round closed splines.** When the target crossed the first
   knot (where position wraps from 1 back to 0) the follower travelled the whole loop the wrong way. Both
   followers now always take the shortest route, and stay on their current part of the spline when two parts
@@ -105,14 +124,6 @@ Major version because of the `PlayTrack` delegate change (see API) and how attac
 - `SplineFollower`: removed `directionBias` (part of the old workaround) and `exitTransitionSpeedMultiplier`
   (replaced by the rejoin settings); `equidistantThreshold` now sets how much closer another part of the
   spline must be before the follower switches to it.
-- **`SimplifiedSplineFollower` is merged into `SplineFollower`**, so the prefab and the demo scenes use the same
-  component. `SplineFollower` now uses `SplineUtilities` and `SplineSleepManager` (sleep settings live under
-  **Sleep Manager**), keeps its inside-closed-spline modes and entering transition, and has the extra gizmo
-  toggles. **Migration:** any `SimplifiedSplineFollower` in your own scenes becomes a missing script - add
-  `SplineFollower` in its place.
-- `SplineFollower` can **find its target by tag** (`findTargetByTag`, `targetTag`, default `"Player"`). It keeps
-  looking until an object with the tag exists, so a player spawned after the scene starts is picked up, and
-  finds it again after a respawn.
 
 ## [3.1.0] - 2026-06-17
 

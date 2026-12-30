@@ -1,8 +1,8 @@
-# BMS Audio Manager v3.2.0
+# BMS Audio Manager v4.0.0
 
 A Unity audio management system featuring 3-source crossfading, an event-driven architecture, spatial audio, and inspector-driven audio zones. Audio is organised through **asset-based SoundDefinitions** grouped into loadable **SoundBanks**, and addressed in code by a generated, compile-safe **`SoundId`** enum — no magic strings, no `Resources` dependency. Designed for small-to-medium projects requiring clean audio transitions and flexible sound management.
 
-**Unity Version:** 6000.4.8f1+
+**Unity Version:** 6000.3+ (developed on 6000.7.0f1)
 **Optional Dependency:** `com.unity.splines` (required only for SplineFollower components)
 
 Full documentation is in [`Assets/_Extensions/BMS AudioManager/ReadMe.md`](Assets/_Extensions/BMS%20AudioManager/ReadMe.md).
@@ -15,7 +15,7 @@ Full documentation is in [`Assets/_Extensions/BMS AudioManager/ReadMe.md`](Asset
 
 ## Installation
 
-1. Go to the [Releases](../../releases) page and download the latest `BMS-AudioManager(v3.1.0).unitypackage`
+1. Go to the [Releases](../../releases) page and download the latest `BMS-AudioManager(v4.0.0).unitypackage`
 2. Open your Unity project
 3. Double-click the downloaded file, or drag it into the Unity Editor
 4. In the Import dialog, make sure everything is ticked and click **Import**
@@ -24,7 +24,7 @@ The package will install into `Assets/_Extensions/BMS AudioManager/` - keep it t
 
 ### Updating
 
-Download the new `.unitypackage` from the Releases page and import it into the same project. Unity will overwrite the existing files in place.
+Download the new `.unitypackage` from the Releases page and import it into the same project. Unity overwrites files in place, including the sound library, so if your project has its own sounds, first read [Upgrading](Assets/_Extensions/BMS%20AudioManager/CHANGELOG.md#upgrading-from-3x) for which folders to untick.
 
 ---
 
@@ -35,6 +35,10 @@ Download the new `.unitypackage` from the Releases page and import it into the s
 - **Loadable Sound Banks** - group definitions into banks loaded globally or per-scene (ref-counted)
 - **One-Click Generation** - editor tool builds definitions, banks, and the `SoundId` enum; idempotent and rename-safe
 - **3-Source Audio System** - Seamless crossfading with no audio gaps
+- **Loop Cue** - start the looped copy a set time before the end, so tracks with fades or tails loop without a gap
+- **Intensity Sets** - switch between calm and intense versions of a piece in time with the music
+- **Stem Sets** - fade drums, bass, harmony and so on in and out as layers that stay in time
+- **Track Filters** - sweep a low pass or high pass over a channel, or as part of a fade
 - **5 Independent Tracks** - BGM, Ambient, Dialogue, Aux1, Aux2 with separate state machines
 - **Full Fade Control** - FadeInOut and Crossfade types; target volume, pitch, or both
 - **SFX System** - Dynamic instantiation, looping, 3D positioning, pitch/volume randomisation, probability-based playback
@@ -63,7 +67,7 @@ AudioEvent.PlayTrack(mainTheme);   // music on its channel
 AudioEvent.Play(buttonClick);      // auto-routed track-vs-SFX
 ```
 
-See the full README for the complete API, examples, and improvement roadmap.
+See the full README for the complete API and examples.
 
 ---
 
@@ -73,4 +77,4 @@ Licensed under **CC BY-ND 4.0** - free to use in any project including commercia
 
 © 2026 Niall Mc Shane - [creativecommons.org/licenses/by-nd/4.0](https://creativecommons.org/licenses/by-nd/4.0/)
 
-*BMS Audio Manager v3.1.0 - Unity 6*
+*BMS Audio Manager v4.0.0 - Unity 6*

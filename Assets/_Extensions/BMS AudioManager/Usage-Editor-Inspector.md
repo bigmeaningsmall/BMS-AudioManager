@@ -45,7 +45,7 @@ You then assign **SoundDefinition** assets to the sender components below — no
 
 ## AudioEventSender - Play a Track from a GameObject
 
-Use this to play, stop, or pause a BGM / Ambient / Dialogue track when a player enters a zone, or when any GameObject activates.
+Use this to play, stop, or pause any track (BGM, Ambient, Dialogue, Aux1 or Aux2) when a player enters a zone, or when any GameObject activates.
 
 **Add component:** `Add Component → AudioEventSender`
 
@@ -153,7 +153,7 @@ or suggests a loop cue when it isn't.
 
 The longest wait is about one bar plus the fade. For quick reactions use a short fade, or Next Beat.
 
-**To try it:** add **IntensityTest** to an object in a scene with an AudioManager, assign
+**To try it:** open the **Demo5** scene, turn off **Stem - Test Script** and turn on **Intensity - Test Script**. Or add **IntensityTest** to an object in a scene with an AudioManager, assign
 `SoundDefinitions-User/Rhythm Test Set` (120 BPM, 4 bars plus a tail) and press Play. It shows the bar and beat, and a button per level.
 
 ### Stem Sets - Layers of One Arrangement
@@ -178,10 +178,9 @@ The inspector warns about stems of different lengths, missing clips and repeated
 Sets are started and changed from code - see [Stem Sets](Usage-Code-API.md#stem-sets). While one is playing, the **AudioTrack**
 inspector shows a button per level and a slider per stem, for finding a mix by ear.
 
-**To try it:** add **StemTest** to an object in a scene with an AudioManager, assign `SoundDefinitions-User/Stem Test Set`
+**To try it:** open the **Demo5** scene, or add **StemTest** to an object in a scene with an AudioManager, assign `SoundDefinitions-User/Stem Test Set`
 (120 BPM, 4 bars plus a tail) and press Play. It has a button per level and an on/off button per stem. Yellow is still
 waiting or fading.
-
 
 ### Collision / Trigger Zone Setup
 
@@ -319,7 +318,7 @@ Shows: active SFX count, delayed SFX count, and the names of currently playing s
 
 ## AudioTrack Custom Inspector
 
-The **AudioTrack** component (on the AudioManager prefab) has a custom editor. Select the AudioManager in the Hierarchy during Play mode to see:
+The **AudioTrack** component has a custom editor. In Play mode, select a track under the AudioManager in the Hierarchy (e.g. **BGM**) to see:
 
 - **Main / Cue / Outgoing** source states, each colour-coded (green / yellow / cyan)
 - Live **volume** and **pitch** sliders

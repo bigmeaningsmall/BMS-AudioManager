@@ -21,6 +21,22 @@
 
 The easiest way to call audio. Import nothing - just call `AudioEvent.*` from any script.
 
+### Load and Unload Banks
+
+A sound only plays by `SoundId` while a bank containing it is loaded. **Startup Banks** on the AudioManager and the `SceneAudioBank`
+component cover most projects. To do it from code:
+
+```csharp
+[SerializeField] private SoundBank caveBank;
+
+AudioManager.Instance.LoadBank(caveBank);
+AudioManager.Instance.UnloadBank(caveBank);
+```
+
+Loads are counted, so unload once for each load. Playing a `SoundDefinition` directly doesn't need its bank loaded.
+
+---
+
 ### Play Track
 
 A track's channel and default params come from its SoundDefinition, so calls are short. Reference a
@@ -41,10 +57,12 @@ AudioEvent.PlayTrack(mainTheme, someTransform);
 
 // Smart dispatch - plays as a track or SFX depending on the definition's category
 AudioEvent.Play(mainTheme);
+AudioEvent.Play(mainTheme, someTransform);   // attached
 
 // SoundDefinition reference instead of a SoundId
 AudioEvent.PlayTrack(forestDef);
 AudioEvent.PlayTrack(forestDef, 0.6f, 2f);   // volume + fade-duration overrides
+AudioEvent.PlayTrack(AudioTrackType.Aux1, forestDef);   // on a different channel
 
 // Crossfade vs fade-in-out and the fade duration are set ON the SoundDefinition asset.
 // For a full ad-hoc override use the SoundDefinition passthrough:
@@ -71,6 +89,9 @@ AudioEvent.StopTrack(AudioTrackType.BGM, 2f);
 
 // With fade out and specific target
 AudioEvent.StopTrack(AudioTrackType.BGM, 2f, FadeTarget.FadeVolume);
+
+// The channel a sound uses, with that sound's own fade settings
+AudioEvent.StopTrack(mainTheme);
 ```
 
 ### Pause / Resume Track

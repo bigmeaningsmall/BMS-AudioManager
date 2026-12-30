@@ -2,10 +2,10 @@
 
 A Unity audio management system featuring 3-source crossfading, an event-driven architecture, spatial audio, and inspector-driven audio zones. Audio is organised through **asset-based SoundDefinitions** grouped into loadable **SoundBanks**, and addressed in code by a generated, compile-safe **`SoundId`** enum — no magic strings, no `Resources` dependency. Designed for small-to-medium projects requiring clean audio transitions and flexible sound management.
 
-**Unity Version:** 6000.3+ (developed on 6000.4.8f1)
+**Unity Version:** 6000.3+ (developed on 6000.7.0f1)
 **Optional Dependency:** `com.unity.splines` (required only for SplineFollower components)
 
-> **The v3 line is a major, breaking change from v2.2.0.** Clip loading moved off `Resources` strings onto SoundDefinition assets + a typed `SoundId` API. See [CHANGELOG](CHANGELOG.md) for the migration summary.
+> **Upgrading from 3.x?** Read [Upgrading](CHANGELOG.md#upgrading-from-3x) before you import, as some folders should be unticked. Coming from 2.2.0, also see the [3.1.0 migration steps](CHANGELOG.md#migration): clips moved from `Resources` strings to SoundDefinition assets and `SoundId`.
 
 ---
 
@@ -14,7 +14,7 @@ A Unity audio management system featuring 3-source crossfading, an event-driven 
 - [Code API Reference](Usage-Code-API.md) - how to call audio from scripts
 - [Inspector & Editor Usage](Usage-Editor-Inspector.md) - how to set up audio zones and components without code
 - [Changelog](CHANGELOG.md) - version history and migration notes
-- **Live reference:** add the `AudioManagerUsageExample` component (`Scripts/Examples/`) to a GameObject, assign its fields, and press Play — an on-screen panel (and right-click ContextMenu entries) runs every API snippet. The script itself is an annotated copy-paste cheat sheet, including stems, intensity levels, ducking, a pause menu and bank loading. The Demo6 scene has it set up.
+- **Live reference:** add the `AudioManagerUsageExample` component (`Scripts/Examples/`) to a GameObject, assign its fields, and press Play — an on-screen panel (and right-click ContextMenu entries) runs every API snippet. The script itself is an annotated copy-paste cheat sheet, including stems, intensity levels, ducking, a pause menu and bank loading. The Demo6 scene has it set up. For Intensity Sets and Stem Sets, open Demo5.
 
 ---
 
@@ -439,7 +439,7 @@ Requires the `com.unity.splines` package to be installed.
 
 ### AudioTrackParameterDisplay (Component)
 
-Attach to any GameObject to see live BGM, Ambient, and Dialogue track states in the Inspector during play mode. Shows state, current clip, volume, pitch, and playback progress.
+Attach to any GameObject to see live states for all five tracks in the Inspector during play mode. Shows state, current clip, volume, pitch, and playback progress.
 
 ### SFXDebugDisplay (Component)
 
@@ -453,7 +453,7 @@ Shows active SFX count, queued (delayed) SFX count, and names of currently playi
 
 ### AudioTrackEditor (Custom Inspector)
 
-The `AudioTrack` component has a custom editor showing:
+In Play mode, select a track under the AudioManager in the Hierarchy (e.g. **BGM**). Its `AudioTrack` component has a custom editor showing:
 
 - Live state for Main / Cue / Outgoing sources (colour-coded: green / yellow / cyan)
 - Volume and pitch sliders
@@ -669,7 +669,6 @@ Setup is in [Inspector & Editor Usage](Usage-Editor-Inspector.md#intensity-sets-
 ---
 
 ## Known Limitations
-
 
 - Only one clip per track type can play at a time (BGM, Ambient, Dialogue, Aux1, Aux2 - by design; use SFX for additional concurrent sounds)
 - A sound only plays when its bank is loaded into the registry (assign **MasterBank** to `startupBanks` for "everything available")
