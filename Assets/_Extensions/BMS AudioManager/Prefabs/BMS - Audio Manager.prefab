@@ -109,10 +109,11 @@ GameObject:
   - component: {fileID: 1627499547365978731}
   - component: {fileID: 7366141512683043284}
   - component: {fileID: 4855772116050727572}
+  - component: {fileID: 478086346844323862}
   m_Layer: 0
   m_Name: BMS - Audio Manager
   m_TagString: Untagged
-  m_Icon: {fileID: 0}
+  m_Icon: {fileID: 3936346786652291628, guid: 0000000000000000d000000000000000, type: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
@@ -151,29 +152,15 @@ MonoBehaviour:
   enableDebugLogging: 0
   startupBanks:
   - {fileID: 11400000, guid: 10cff59e48e13174a9ef531c344a3b3c, type: 2}
-  audioTrackPrefab: {fileID: 8822123416660145754, guid: be37be929a4c7cc448bf059b8b2745f4,
-    type: 3}
-  soundEffectPrefab: {fileID: 7698994631750102530, guid: fe18fd3b82aee3244a8132f55ee67eb0,
-    type: 3}
-  bgmMixerGroup: {fileID: 2268928712382745843, guid: 3c08029f3a334d8468cd0ea11728e603,
-    type: 2}
-  ambientMixerGroup: {fileID: -7043283835160980907, guid: 3c08029f3a334d8468cd0ea11728e603,
-    type: 2}
-  dialogueMixerGroup: {fileID: 5139705278188082868, guid: 3c08029f3a334d8468cd0ea11728e603,
-    type: 2}
-  aux1MixerGroup: {fileID: 6855176129112198792, guid: 3c08029f3a334d8468cd0ea11728e603,
-    type: 2}
-  aux2MixerGroup: {fileID: 8424294672188000679, guid: 3c08029f3a334d8468cd0ea11728e603,
-    type: 2}
-  sfxMixerGroup: {fileID: 7842468050713168027, guid: 3c08029f3a334d8468cd0ea11728e603,
-    type: 2}
+  audioTrackPrefab: {fileID: 8822123416660145754, guid: be37be929a4c7cc448bf059b8b2745f4, type: 3}
+  soundEffectPrefab: {fileID: 7698994631750102530, guid: fe18fd3b82aee3244a8132f55ee67eb0, type: 3}
+  bgmMixerGroup: {fileID: 2268928712382745843, guid: 3c08029f3a334d8468cd0ea11728e603, type: 2}
+  ambientMixerGroup: {fileID: -7043283835160980907, guid: 3c08029f3a334d8468cd0ea11728e603, type: 2}
+  dialogueMixerGroup: {fileID: 5139705278188082868, guid: 3c08029f3a334d8468cd0ea11728e603, type: 2}
+  aux1MixerGroup: {fileID: 6855176129112198792, guid: 3c08029f3a334d8468cd0ea11728e603, type: 2}
+  aux2MixerGroup: {fileID: 8424294672188000679, guid: 3c08029f3a334d8468cd0ea11728e603, type: 2}
+  sfxMixerGroup: {fileID: 7842468050713168027, guid: 3c08029f3a334d8468cd0ea11728e603, type: 2}
   globalSFXAttenuation: 1
-  musicTrackNames: []
-  ambientAudioTrackNames: []
-  dialogueTrackNames: []
-  aux1TrackNames: []
-  aux2TrackNames: []
-  soundEffectNames: []
 --- !u!114 &4855772116050727572
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -253,6 +240,25 @@ MonoBehaviour:
     eventName: 
   updateInEditMode: 1
   updateInterval: 0.1
+--- !u!114 &478086346844323862
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5737640405453547409}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6520e747f95a6914887e88c191452375, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  activeSFXCount: 0
+  delayedSFXCount: 0
+  activeSFXNames: []
+  updateInEditMode: 0
+  updateInterval: 0.5
+  maxNamesToShow: 20
+  showControlButtons: 1
 --- !u!1 &5742145046754320366
 GameObject:
   m_ObjectHideFlags: 0

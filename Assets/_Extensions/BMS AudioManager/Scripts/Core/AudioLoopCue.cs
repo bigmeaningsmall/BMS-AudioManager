@@ -1,20 +1,30 @@
 using UnityEngine;
 
 /// <summary>
-/// How a track source loops. Built by AudioTrack.Play from the loop flag plus the SoundDefinition's
-/// loop cue, and carried with the request so a queued play keeps its own cue.
+/// How a track source loops, and the stems it stands in for if it is a Stem Set. Built by AudioTrack from the
+/// SoundDefinition or Stem Set, and carried with the request so a queued play keeps its own.
 /// </summary>
 public readonly struct LoopSettings
 {
     public readonly bool loop;
     public readonly float cueSeconds;   // seconds before the end of the clip; 0 = Unity's normal loop
     public readonly bool fadeOverlap;   // crossfade the two copies while they overlap
+    public readonly StemSet stems;      // null for a single clip
+    public readonly float[] stemMix;    // starting volume per stem
 
     public LoopSettings(bool loop, float cueSeconds = 0f, bool fadeOverlap = false)
     {
         this.loop = loop;
         this.cueSeconds = Mathf.Max(0f, cueSeconds);
         this.fadeOverlap = fadeOverlap;
+        stems = null;
+        stemMix = null;
+    }
+
+    public LoopSettings(StemSet stems, float[] stemMix) : this(stems.loop, stems.loopCue, stems.loopCueFade)
+    {
+        this.stems = stems;
+        this.stemMix = stemMix;
     }
 
     public bool UsesCue => cueSeconds > 0f;

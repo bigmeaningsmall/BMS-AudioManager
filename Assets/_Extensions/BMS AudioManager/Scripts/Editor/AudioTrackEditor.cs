@@ -32,6 +32,7 @@ public class AudioTrackEditor : Editor
         EditorGUILayout.LabelField("LIVE AUDIO VISUALIZATION", EditorStyles.boldLabel);
 
         DrawIntensity(track);
+        DrawStems(track);
 
         // Dynamic progress and volume displays
         DrawLiveAudioInfo(track);
@@ -61,6 +62,31 @@ public class AudioTrackEditor : Editor
             if (GUILayout.Button($"{i}: {def.name}")) track.SetIntensity(i);
         }
         GUI.color = Color.white;
+        EditorGUILayout.Space(5);
+    }
+
+    // The playing stem set, with a button per level and a slider per stem for trying mixes out
+    private void DrawStems(AudioTrack track)
+    {
+        StemSet set = track.StemSet;
+        if (set == null) return;
+
+        EditorGUILayout.LabelField($"Stems: {set.name}", EditorStyles.boldLabel);
+        for (int i = 0; i < set.LevelCount; i++)
+        {
+            GUI.color = i == track.IntensityLevel ? Color.green : Color.white;
+            if (GUILayout.Button($"{i}: {set.levels[i]}")) track.SetIntensity(i);
+        }
+        GUI.color = Color.white;
+
+        for (int i = 0; i < set.StemCount; i++)
+        {
+            if (set.stems[i].clip == null) continue;
+            string stem = set.stems[i].name;
+            float wanted = track.GetStem(stem);
+            float changed = EditorGUILayout.Slider($"{stem}  (now {track.GetStemNow(stem):F2})", wanted, 0f, 1f);
+            if (!Mathf.Approximately(changed, wanted)) track.SetStem(stem, changed, 0f);
+        }
         EditorGUILayout.Space(5);
     }
 
@@ -237,10 +263,9 @@ public class AudioTrackEditor : Editor
     // Marks the loop cue on the progress bar, with a button to hear the loop without waiting for it
     private void DrawLoopCue(AudioTrack track, AudioSource activeSource, Rect progressRect)
     {
-        AudioLoopCue loopCue = track.MainLoopCue;
-        if (loopCue == null || !loopCue.Looping || activeSource != track.MainSource) return;
+        float cueTime = track.MainLoopPoint;
+        if (cueTime < 0f || activeSource != track.MainSource) return;
 
-        float cueTime = loopCue.CueTime;
         float markerX = progressRect.x + progressRect.width * (cueTime / activeSource.clip.length);
         EditorGUI.DrawRect(new Rect(markerX - 1f, progressRect.y, 2f, progressRect.height), Color.yellow);
 

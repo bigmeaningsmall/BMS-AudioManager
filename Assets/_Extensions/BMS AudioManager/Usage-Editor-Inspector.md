@@ -119,7 +119,33 @@ or suggests a loop cue when it isn't.
 The longest wait is about one bar plus the fade. For quick reactions use a short fade, or Next Beat.
 
 **To try it:** add **IntensityTest** to an object in a scene with an AudioManager, assign
-`Rhythm Test Set/Rhythm Test Set` (120 BPM, 4 bars plus a tail) and press Play. It shows the bar and beat, and a button per level.
+`SoundDefinitions-User/Rhythm Test Set` (120 BPM, 4 bars plus a tail) and press Play. It shows the bar and beat, and a button per level.
+
+### Stem Sets - Layers of One Arrangement
+
+Create one with **Create → BMS AudioManager → Stem Set**.
+
+1. Add your **Stems**. Give each a name and a clip. Export them all from the same start point at the same length.
+2. Click **Add Level** for each level, calmest first, and set how loud every stem is in it.
+3. Set the **Loop Cue** if the stems have an ending or reverb tail to overlap (same as [Loop Cue](#loop-cue---seamless-loops-for-tracks-with-endings), but shared by all stems).
+
+| Field | What it does |
+|---|---|
+| **Volume** / **Mixer Group** (per stem) | The stem's level when fully in, and an optional mixer group of its own |
+| **Track Type** | The channel the set plays on |
+| **Start Fade Type** / **Start Fade** | How the set takes over from what is playing |
+| **Fade Duration** | Seconds to fade stems when the mix changes |
+| **Switch On**, **Tempo**, **Beats Per Bar**, **First Beat** | As in [Switching on the beat or bar](#switching-on-the-beat-or-bar). For a hard entry on the line, use a fade of `0` |
+
+The inspector warns about stems of different lengths, missing clips and repeated names. A set with no levels plays every stem.
+
+Sets are started and changed from code - see [Stem Sets](Usage-Code-API.md#stem-sets). While one is playing, the **AudioTrack**
+inspector shows a button per level and a slider per stem, for finding a mix by ear.
+
+**To try it:** add **StemTest** to an object in a scene with an AudioManager, assign `SoundDefinitions-User/Stem Test Set`
+(120 BPM, 4 bars plus a tail) and press Play. It has a button per level and an on/off button per stem. Yellow is still
+waiting or fading.
+
 
 ### Collision / Trigger Zone Setup
 
@@ -264,6 +290,7 @@ The **AudioTrack** component (on the AudioManager prefab) has a custom editor. S
 - **Playback progress bar**
 - **Waveform preview** for decompressed clips
 - **State label** floating above each audio source in the Scene view
+- **Level buttons** while an Intensity Set or Stem Set plays, and a **volume slider per stem**
 
 ---
 

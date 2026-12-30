@@ -42,6 +42,8 @@ public static class AudioEventManager
 
     public delegate void AudioEvent_PlayIntensity(AudioTrackType trackType, IntensitySet set, int level, Transform attachTo);
     public delegate void AudioEvent_SetIntensity(AudioTrackType trackType, int level, float fadeDuration);
+    public delegate void AudioEvent_PlayStems(StemSet set, int level, Transform attachTo);
+    public delegate void AudioEvent_SetStem(AudioTrackType trackType, string stemName, float volume, float fadeDuration);
     
     // Define a delegate for audio events - SFX
 
@@ -62,8 +64,12 @@ public static class AudioEventManager
     public static AudioEvent_AdjustAudio_Track AdjustTrack;
     // starting an intensity set
     public static AudioEvent_PlayIntensity PlayIntensity;
-    // changing the level of the intensity set that is playing
+    // changing the level of the intensity set or stem set that is playing
     public static AudioEvent_SetIntensity SetIntensity;
+    // starting a stem set
+    public static AudioEvent_PlayStems PlayStems;
+    // fading one stem of the stem set that is playing
+    public static AudioEvent_SetStem SetStem;
     
     
     // --- Events --- SFX - OneShots

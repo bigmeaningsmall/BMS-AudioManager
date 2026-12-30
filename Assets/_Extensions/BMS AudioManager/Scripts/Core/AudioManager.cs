@@ -279,6 +279,8 @@ public class AudioManager : MonoBehaviour
         AudioEventManager.AdjustTrack += AdjustTrack;
         AudioEventManager.PlayIntensity += PlayIntensity;
         AudioEventManager.SetIntensity += SetIntensity;
+        AudioEventManager.PlayStems += PlayStems;
+        AudioEventManager.SetStem += SetStem;
         
         AudioEventManager.PlaySFX += PlaySoundEffect;
     }
@@ -291,6 +293,8 @@ public class AudioManager : MonoBehaviour
         AudioEventManager.AdjustTrack -= AdjustTrack;
         AudioEventManager.PlayIntensity -= PlayIntensity;
         AudioEventManager.SetIntensity -= SetIntensity;
+        AudioEventManager.PlayStems -= PlayStems;
+        AudioEventManager.SetStem -= SetStem;
         
         AudioEventManager.PlaySFX -= PlaySoundEffect;
     }
@@ -619,18 +623,69 @@ public class AudioManager : MonoBehaviour
         targetTrack.SetIntensity(level, fadeDuration);
     }
 
-    /// <summary>The intensity level playing (or being switched to) on a track, or -1 when no set is playing.</summary>
+    /// <summary>The Intensity Set or Stem Set level playing (or being switched to) on a track, or -1 when no set is playing.</summary>
     public int GetIntensity(AudioTrackType trackType)
     {
         AudioTrack track = GetTrackByType(trackType);
         return track != null ? track.IntensityLevel : -1;
     }
 
-    /// <summary>True while a level change on a track is waiting to start, e.g. for the next bar.</summary>
+    /// <summary>True while a level or stem change on a track is waiting to start, e.g. for the next bar.</summary>
     public bool IsIntensityWaiting(AudioTrackType trackType)
     {
         AudioTrack track = GetTrackByType(trackType);
         return track != null && track.IntensityWaiting;
+    }
+
+    // STEM METHODS---------------------------------------------------------------------------------------
+
+    private void PlayStems(StemSet set, int level, Transform attachTo)
+    {
+        if (set == null)
+        {
+            AudioDebug.LogUsageWarning("[AudioManager] PlayStems called with no Stem Set.");
+            return;
+        }
+        AudioTrack targetTrack = GetTrackByType(set.trackType);
+        if (targetTrack == null)
+        {
+            AudioDebug.LogError($"{set.trackType}Track reference is null!");
+            return;
+        }
+
+        CancelDelayedTrack(set.trackType);
+
+        bool alreadyPlaying = targetTrack.StemSet == set;
+        targetTrack.PlayStems(set, level, attachTo);
+        if (alreadyPlaying || targetTrack.StemSet != set) return;
+
+        float spatialBlend = attachTo != null ? 1f : set.spatialBlend;
+        SetTrackParameters(set.trackType, new AudioTrackParamters(targetTrack.currentState, attachTo, -1, "", set.volume, 1f, spatialBlend, set.loop, 0f, 0f, 0f, set.name));
+    }
+
+    private void SetStem(AudioTrackType trackType, string stemName, float volume, float fadeDuration)
+    {
+        AudioTrack targetTrack = GetTrackByType(trackType);
+        if (targetTrack == null)
+        {
+            AudioDebug.LogError($"{trackType}Track reference is null!");
+            return;
+        }
+        targetTrack.SetStem(stemName, volume, fadeDuration);
+    }
+
+    /// <summary>The volume a stem is at or fading to (0 to 1), or -1 when it isn't playing on a track.</summary>
+    public float GetStem(AudioTrackType trackType, string stemName)
+    {
+        AudioTrack track = GetTrackByType(trackType);
+        return track != null ? track.GetStem(stemName) : -1f;
+    }
+
+    /// <summary>The volume a stem is playing at right now, part way through any fade.</summary>
+    public float GetStemNow(AudioTrackType trackType, string stemName)
+    {
+        AudioTrack track = GetTrackByType(trackType);
+        return track != null ? track.GetStemNow(stemName) : 0f;
     }
 
     //override UpdateTrack methods for different parameters // todo implement this in the future

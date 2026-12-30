@@ -1,6 +1,6 @@
 using UnityEngine;
 
-/// <summary>When an intensity set may move to another level.</summary>
+/// <summary>When an intensity set may move to another level, or a stem set may change its mix.</summary>
 public enum IntensitySwitch
 {
     Immediately,
@@ -35,26 +35,18 @@ public class IntensitySet : ScriptableObject
     [Tooltip("Seconds into the clip where bar 1 starts. 0 unless there is silence or a pickup before it.")]
     [Min(0f)] public float firstBeat = 0f;
 
-    public double BeatSeconds => 60.0 / Mathf.Max(tempo, 1f);
-    public double BarSeconds => BeatSeconds * Mathf.Max(beatsPerBar, 1);
+    public double BeatSeconds => MusicTiming.BeatSeconds(tempo);
+    public double BarSeconds => MusicTiming.BarSeconds(tempo, beatsPerBar);
 
     /// <summary>Clip seconds between the points a switch can land on, or 0 when it doesn't have to wait.</summary>
-    public double SwitchGrid => switchOn == IntensitySwitch.NextBar ? BarSeconds : switchOn == IntensitySwitch.NextBeat ? BeatSeconds : 0;
+    public double SwitchGrid => MusicTiming.Grid(switchOn, tempo, beatsPerBar);
 
     /// <summary>
     /// The first beat or bar line (see switchOn) at or after a clip time. Past the loop point it counts from
     /// the start of the next loop, so the result can be later than the end of the clip.
     /// </summary>
     public double NextSwitchPoint(double clipTime, double loopPoint)
-    {
-        double grid = SwitchGrid;
-        if (grid <= 0) return clipTime;
-        double line = NextLine(clipTime, grid);
-        return line <= loopPoint + 0.001 ? line : loopPoint + NextLine(System.Math.Max(clipTime - loopPoint, 0), grid);
-    }
-
-    private double NextLine(double time, double grid)
-        => firstBeat + System.Math.Ceiling((time - firstBeat) / grid - 0.0001) * grid;
+        => MusicTiming.NextLine(clipTime, loopPoint, SwitchGrid, firstBeat);
 
     public int LevelCount => levels != null ? levels.Length : 0;
 

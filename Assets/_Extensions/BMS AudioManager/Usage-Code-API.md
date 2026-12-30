@@ -147,6 +147,44 @@ bool waiting = AudioManager.Instance.IsIntensityWaiting(AudioTrackType.Ambient);
 
 ---
 
+### Stem Sets
+
+A **StemSet** asset holds the layers of one arrangement. They all play together and stay in time; changing the mix
+fades layers in and out. Levels use the same calls as Intensity Sets.
+
+```csharp
+[SerializeField] private StemSet battleMusic;
+
+// Start at level 0 / at a level / attached to a transform. The channel is set on the asset.
+AudioEvent.PlayStems(battleMusic);
+AudioEvent.PlayStems(battleMusic, 2);
+AudioEvent.PlayStems(battleMusic, 0, transform);
+
+// Change level, using the set's fade - or your own (seconds)
+AudioEvent.SetIntensity(AudioTrackType.BGM, 3);
+AudioEvent.SetIntensity(AudioTrackType.BGM, 0, 5f);
+
+// Fade one stem by name, 0 to 1
+AudioEvent.SetStem(AudioTrackType.BGM, "Drums", 0f);
+AudioEvent.SetStem(AudioTrackType.BGM, "Drums", 1f, 0.5f);
+
+// The volume a stem is at or fading to (-1 when it isn't playing), and where it is right now
+float target = AudioManager.Instance.GetStem(AudioTrackType.BGM, "Drums");
+float now = AudioManager.Instance.GetStemNow(AudioTrackType.BGM, "Drums");
+```
+
+- A stem you set stays there until the level *changes*, which puts every stem at that level's volume. Asking for
+  the current level again leaves it alone.
+- `GetIntensity` and `IsIntensityWaiting` work as they do for Intensity Sets.
+- The set is one sound to its channel: fade, stop, pause, duck, attach and crossfade it as usual. Playing anything else on
+  the channel ends it.
+- Stems start and resume 0.2 seconds after being asked, so they can all start on the same sample.
+- Change speed with `AdjustTrack` rather than on an AudioSource. A loop that comes round during a speed change can be up to
+  about 30 ms out; the stems stay together.
+- Every stem uses a voice, even when silent: 4 stems use 4, and 8 while the set loops with a cue or crossfades to another set.
+
+---
+
 ### Play SFX
 
 A SoundDefinition carries the variation parameters itself, so a single `PlaySFX(def)` is usually all

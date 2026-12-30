@@ -98,7 +98,7 @@ public static class AudioEvent
     }
 
     /// <summary>
-    /// Crossfade the Intensity Set playing on a channel to another level, at the same position in the
+    /// Move the Intensity Set or Stem Set playing on a channel to another level, at the same position in the
     /// music. Safe to call every frame: asking for the current level does nothing.
     /// </summary>
     public static void SetIntensity(AudioTrackType trackType, int level)
@@ -111,6 +111,35 @@ public static class AudioEvent
     {
         if (AudioEventManager.SetIntensity == null) { AudioDebug.LogUsageWarning("[AudioEvent] SetIntensity - no AudioManager in scene yet."); return; }
         AudioEventManager.SetIntensity(trackType, level, fadeDuration);
+    }
+
+    // ==================== STEMS ====================
+
+    /// <summary>
+    /// Play a Stem Set on its own channel. If it is already playing this only changes the level. Change level
+    /// with SetIntensity, or one stem with SetStem. Stop, pause and adjust it like any other track.
+    /// </summary>
+    public static void PlayStems(StemSet set, int level = 0, Transform attachTo = null)
+    {
+        if (AudioEventManager.PlayStems == null) { AudioDebug.LogUsageWarning("[AudioEvent] PlayStems - no AudioManager in scene yet."); return; }
+        AudioEventManager.PlayStems(set, level, attachTo);
+    }
+
+    /// <summary>
+    /// Fade one stem of the Stem Set playing on a channel, e.g. SetStem(AudioTrackType.BGM, "Drums", 0f).
+    /// It stays there until the level changes.
+    /// </summary>
+    /// <param name="volume">0 to 1. The stem's own volume in the set still applies on top.</param>
+    public static void SetStem(AudioTrackType trackType, string stemName, float volume)
+        => SetStem(trackType, stemName, volume, -1f);
+
+    /// <summary>
+    /// Fade one stem with a fade-duration override.
+    /// </summary>
+    public static void SetStem(AudioTrackType trackType, string stemName, float volume, float fadeDuration)
+    {
+        if (AudioEventManager.SetStem == null) { AudioDebug.LogUsageWarning("[AudioEvent] SetStem - no AudioManager in scene yet."); return; }
+        AudioEventManager.SetStem(trackType, stemName, volume, fadeDuration);
     }
 
     // ==================== STOP TRACK OVERLOADS ====================

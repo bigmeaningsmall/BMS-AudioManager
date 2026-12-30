@@ -4,9 +4,10 @@ All notable changes to **BMS Audio Manager** are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [4.0.0] - 2026-12-30
 
-Loop cues and synced intensity levels for the music tracks, plus readiness fixes for dropping the package into new projects.
+Adaptive music: loop cues, synced intensity levels and stems. Plus readiness fixes for dropping the package into new projects.
+Major version because of the `PlayTrack` delegate change (see API) and how attached sounds and fades behave (see Changed).
 
 ### Added
 - **Loop Cue (BGM, Ambient, Aux1, Aux2).** `SoundDefinition.loopCue` starts the looped copy that many seconds
@@ -19,11 +20,15 @@ Loop cues and synced intensity levels for the music tracks, plus readiness fixes
 - **Beat and bar-aligned switching.** An Intensity Set's **Switch On** can be Next Beat or Next Bar, using its tempo
   and beats per bar. The crossfade is timed to finish on the line. Its inspector checks the loop is whole bars.
 - `Rhythm Test Set` and the `IntensityTest` example component for trying it out.
+- **Stem Sets.** A `StemSet` asset holds the layers of one arrangement, which play in time with each other. Each level is a
+  mix of stem volumes. `AudioEvent.PlayStems(set)` starts it, `SetIntensity` changes level, and
+  `AudioEvent.SetStem(track, "Drums", volume)` fades one stem, all optionally on the next beat or bar. The AudioTrack inspector has
+  level buttons and a slider per stem while one plays.
+- `Stem Test Set` and the `StemTest` example component for trying it out.
 
 ### Changed
 - Loop cue timing no longer relies on a single position reading, which for streamed clips can be about 20 ms
   behind what is playing.
-
 - Attached sounds follow their target through a new `AudioFollow` component instead of being its child. If the
   target is destroyed or deactivated, one-shots finish where it was and looping sounds end with it.
 - Track fades run in real time, so `Time.timeScale` no longer slows or stops them. They hold while
@@ -31,8 +36,7 @@ Loop cues and synced intensity levels for the music tracks, plus readiness fixes
 - Music track sources have the highest voice priority (0, was 128).
 
 ### API
-- The `AudioEventManager.PlayTrack` delegate
- and `AudioTrack.Play` have two new trailing parameters, `loopCue`
+- The `AudioEventManager.PlayTrack` delegate and `AudioTrack.Play` have two new trailing parameters, `loopCue`
   and `loopCueFade`. Calls are unaffected; your own methods *subscribed* to `PlayTrack` need them added.
 
 ### Fixed

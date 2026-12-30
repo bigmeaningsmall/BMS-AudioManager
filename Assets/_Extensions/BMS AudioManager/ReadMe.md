@@ -1,4 +1,4 @@
-# BMS Audio Manager v3.1.0
+# BMS Audio Manager v4.0.0
 
 A Unity audio management system featuring 3-source crossfading, an event-driven architecture, spatial audio, and inspector-driven audio zones. Audio is organised through **asset-based SoundDefinitions** grouped into loadable **SoundBanks**, and addressed in code by a generated, compile-safe **`SoundId`** enum — no magic strings, no `Resources` dependency. Designed for small-to-medium projects requiring clean audio transitions and flexible sound management.
 
@@ -27,6 +27,7 @@ A Unity audio management system featuring 3-source crossfading, an event-driven 
 - **3-Source Audio System** - Seamless crossfading and fade transitions with no audio gaps
 - **Loop Cue (BGM, Ambient, Aux1, Aux2)** - start the looped copy a set time before the end, so tracks with fades or tails loop without a gap
 - **Intensity Sets** - switch between calm and intense versions of a piece at the same position in the music, with one call from your game
+- **Stem Sets** - play drums, bass, harmony and so on as layers that stay in time, and fade them in and out by level or by name
 - **5 Independent Tracks** - BGM, Ambient, Dialogue, Aux1, and Aux2 with separate state machines
 - **Full Fade Control** - FadeInOut and Crossfade types; target volume, pitch, or both
 - **SFX System** - Dynamic instantiation, looping, 3D positioning, pitch/volume randomisation, probability-based playback - all driven by the definition
@@ -446,6 +447,7 @@ The `AudioTrack` component has a custom editor showing:
 - Playback progress bar
 - Waveform preview for decompressed clips
 - Scene view labels showing state above each audio source
+- Level buttons while an Intensity Set or Stem Set plays, and a volume slider per stem
 
 ### Console Logging
 
@@ -637,45 +639,31 @@ The bridge maps BMS track/clip names to middleware event paths via a serialised 
 
 ---
 
-## Potential Future Updates
+## Adaptive Music
 
-Ideas that have been looked into but aren't built. Nothing here is available in the current version.
+Two ways to make music follow the game. Both change level with `AudioEvent.SetIntensity`, straight away or on the next beat or bar.
 
-### Stems (layered music)
-
-A **Stem Set** would play several layers of one arrangement together, such as drums, bass, harmony and melody, and fade each layer in and out while the music carries on.
-
-| | Intensity Set (available now) | Stem Set (potential) |
+| | Intensity Set | Stem Set |
 |---|---|---|
 | **Plays** | One full mix at a time, crossfading to another | All layers together, unused ones silent |
 | **You export** | A finished mix per level | One file per layer |
 | **Best for** | Versions with different arrangements | One arrangement that builds up or thins out |
 | **Control** | Pick a level | Pick a level, or fade a single layer |
 
-**Planned design**
-- Any number of stems (aimed at 4), each with a name, clip, volume and optional mixer group. Loop cue, tempo and beats per bar are set once for the whole set.
-- Levels are mixes of stem volumes, changed with the same `SetIntensity` call. Fading single stems by name would follow.
-- Optional: existing sounds, Intensity Sets, zones and code calls would not need changing.
-
-**Findings from a prototype** (Unity 6000.7, Windows, 4 stems)
-
-Stems stayed in time to the sample, including silent stems, loop overlaps, and two sets crossfading (16 sounds) with 60 SFX playing. That depends on three rules:
-1. **Stems need top `AudioSource.priority`.** When SFX use up Unity's real voices (32 by default), a stem that loses its voice comes back up to 66 ms out of time.
-2. **Schedule every start at least 150 ms ahead.** Copies told to start immediately were up to 64 ms apart.
-3. **On resume, restart all stems together from one position.** If a frame stalls partway through pausing or resuming, separate `Pause` / `UnPause` calls can split them.
-
-Volume 0 is safe for silent stems. Phones and consoles haven't been tested.
+Setup is in [Inspector & Editor Usage](Usage-Editor-Inspector.md#intensity-sets---calm-and-intense-versions-of-a-piece), code in the [Code API Reference](Usage-Code-API.md#intensity-sets).
 
 ---
 
 ## Known Limitations
+
 
 - Only one clip per track type can play at a time (BGM, Ambient, Dialogue, Aux1, Aux2 - by design; use SFX for additional concurrent sounds)
 - A sound only plays when its bank is loaded into the registry (assign **MasterBank** to `startupBanks` for "everything available")
 - `AudioRegistry.UnloadBank` controls **availability**, not memory - clips stay resident until an Addressables provider is added (see Audio Loading)
 - Clips referenced by definitions load with their owning scene/assets (synchronous); async/streaming needs the deferred Addressables provider
 - The generator only adds/updates auto-generated definitions - it never deletes them, so a renamed/removed clip leaves a stale definition to clean up by hand (see *Auto-generated vs your own definitions*)
-- `SplineFollower` requires `com.unity.splines` - the project will not compile if the package is absent and these scripts are included
+- `SplineFollower` needs the `com.unity.splines` package. Without it the spline scripts are left out and everything else still works
+- Stem Sets have been tested in the Unity 6 editor on Windows. Test on your target device before relying on them on phones or consoles
 - Mixer group slots on the AudioManager are optional - if left unassigned, audio sources route to whatever is set on the shared prefab
 
 ---
@@ -690,4 +678,4 @@ Free to use in any project, including commercial. You may not redistribute modif
 
 ---
 
-*BMS Audio Manager v3.1.0 - Unity 6*
+*BMS Audio Manager v4.0.0 - Unity 6*
