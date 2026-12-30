@@ -1325,8 +1325,16 @@ MonoBehaviour:
   loopingSfx: 2
   trackDef: {fileID: 11400000, guid: 95be049d4e7d7fd48ba18e4c11d71518, type: 2}
   sfxDef: {fileID: 11400000, guid: f230412001ee9244c8717d46dece2725, type: 2}
-  quickTestId: 0
+  intensitySet: {fileID: 11400000, guid: 3e6debe9cbf549649b67f199021f910b, type: 2}
+  stemSet: {fileID: 11400000, guid: c8efb3c1ece036645894ae0d4532f2ad, type: 2}
+  stemName: Drums
+  followDanger: 0
+  danger: 0
+  calmDownDelay: 4
+  bank: {fileID: 11400000, guid: 54c84df2dc904014e9a6b38d17441c07, type: 2}
+  quickTestId: 48
   attachPoint: {fileID: 0}
+  musicVolume: 1
 --- !u!4 &1214705722
 Transform:
   m_ObjectHideFlags: 0

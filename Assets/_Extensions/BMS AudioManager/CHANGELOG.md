@@ -25,6 +25,8 @@ Major version because of the `PlayTrack` delegate change (see API) and how attac
   `AudioEvent.SetStem(track, "Drums", volume)` fades one stem, all optionally on the next beat or bar. The AudioTrack inspector has
   level buttons and a slider per stem while one plays.
 - `Stem Test Set` and the `StemTest` example component for trying it out.
+- **`AudioManagerUsageExample` covers the whole API.** New examples for intensity levels, stems, music that follows the game,
+  a pause menu, bank loading, full-control calls and queries, in a tabbed panel that shows what each track is doing.
 
 ### Changed
 - Loop cue timing no longer relies on a single position reading, which for streamed clips can be about 20 ms
