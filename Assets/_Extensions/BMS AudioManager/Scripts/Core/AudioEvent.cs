@@ -352,13 +352,37 @@ public static class AudioEvent
     }
 
     /// <summary>
-    /// Clear a channel's filter, delay and reverb together. Echoes and reverb already playing die away naturally.
+    /// Clear a channel's distortion, filter, delay and reverb together. Echoes and reverb already playing die away naturally.
     /// </summary>
     public static void ClearEffects(AudioTrackType trackType, float fadeDuration = 0f)
     {
+        ClearDistortion(trackType, fadeDuration);
         ClearFilter(trackType, fadeDuration);
         ClearDelay(trackType, fadeDuration);
         ClearReverb(trackType, fadeDuration);
+    }
+
+    // ==================== DISTORTION ====================
+    // On whatever is on a channel, and anything played on it later, until changed or cleared.
+
+    /// <summary>
+    /// Distort a channel. Leave out the drive to keep what it was.
+    /// </summary>
+    /// <param name="mix">How much of the sound is replaced by the distorted one: 1 is all of it, 0 is off.</param>
+    /// <param name="drive">How hard it is distorted, 0 (barely) to 1 (fuzz). Loudness stays about the same.</param>
+    public static void TrackDistortion(AudioTrackType trackType, float mix, float drive = -1f, float fadeDuration = 0f)
+    {
+        if (AudioEventManager.TrackDistortion == null) { AudioDebug.LogUsageWarning("[AudioEvent] TrackDistortion - no AudioManager in scene yet."); return; }
+        AudioEventManager.TrackDistortion(trackType, mix, drive, fadeDuration);
+    }
+
+    /// <summary>
+    /// Take the distortion off a channel.
+    /// </summary>
+    public static void ClearDistortion(AudioTrackType trackType, float fadeDuration = 0f)
+    {
+        if (AudioEventManager.TrackDistortion == null) { AudioDebug.LogUsageWarning("[AudioEvent] ClearDistortion - no AudioManager in scene yet."); return; }
+        AudioEventManager.TrackDistortion(trackType, 0f, -1f, fadeDuration);
     }
 
     // SFX playback is SoundDefinition / SoundId only. The legacy string-based PlaySFX / PlaySFX3D /

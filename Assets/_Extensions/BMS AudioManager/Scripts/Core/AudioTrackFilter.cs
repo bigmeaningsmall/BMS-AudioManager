@@ -12,7 +12,8 @@ public enum FilterFade
 /// <summary>
 /// A simple low pass and high pass filter on one of a track's audio sources (12 dB per octave, no resonance).
 /// AudioTrack adds it the first time a source is filtered and controls it from then on. Use
-/// AudioEvent.FilterTrack to filter a track. It also feeds the filtered sound to the track's delay and reverb.
+/// AudioEvent.FilterTrack to filter a track. It also distorts the sound before filtering it, and feeds the result to the
+/// track's delay and reverb.
 ///
 /// Used instead of Unity's filters because their cutoff can't be swept smoothly (the high pass crackles) or
 /// switched on during a sound without a click. When fully open it leaves the audio untouched.
@@ -77,13 +78,14 @@ public class AudioTrackFilter : MonoBehaviour
         => source.TryGetComponent(out AudioTrackFilter filter) ? filter : source.gameObject.AddComponent<AudioTrackFilter>();
 
     /// <param name="silent">The source hasn't been heard yet, so jump straight to the cutoffs instead of gliding.</param>
-    /// <param name="effects">What the source should feed, or null if the track has never used any.</param>
+    /// <param name="effects">The track's distortion, delay and reverb, or null if it has never used any.</param>
     internal static void Set(AudioSource source, float lowPass, float highPass, bool silent, TrackEffects effects)
     {
         if (source == null) return;
         AudioTrackFilter filter = Of(source);
         filter.lowPass = lowPass;
         filter.highPass = highPass;
+        filter.volume = source.volume;
         filter.effects = effects;
         if (silent) filter.jump = true;
     }
@@ -98,6 +100,7 @@ public class AudioTrackFilter : MonoBehaviour
     private const float SILENCE = 1e-15f;       // smaller values are very slow to calculate with
 
     private volatile float lowPass = OPEN_LOW_PASS, highPass = OPEN_HIGH_PASS;
+    private volatile float volume = 1f;
     private volatile bool jump;
     private volatile TrackEffects effects;
 
@@ -106,6 +109,7 @@ public class AudioTrackFilter : MonoBehaviour
     // Cutoffs in use, in octaves, on their way to those asked for
     private double low = Math.Log(OPEN_LOW_PASS, 2), high = Math.Log(OPEN_HIGH_PASS, 2);
     private float blend;    // 0 = untouched, 1 = filtered
+    private readonly AudioTrackDistortion distortion = new AudioTrackDistortion();
     private readonly float[] state = new float[MAX_CHANNELS * 4];
 
     private void Awake()
@@ -119,17 +123,21 @@ public class AudioTrackFilter : MonoBehaviour
     private void OnAudioFilterRead(float[] data, int channels)
     {
         if (sampleRate <= 0f) return;
-        Filter(data, channels);
-        effects?.Record(data, channels);
+        bool start = jump;
+        jump = false;
+
+        TrackEffects used = effects;
+        if (used != null) distortion.Process(data, channels, used.DistortionMix, used.DistortionGain, volume, start);
+        Filter(data, channels, start);
+        used?.Record(data, channels);
     }
 
-    private void Filter(float[] data, int channels)
+    private void Filter(float[] data, int channels, bool start)
     {
         bool open = IsOpen(lowPass, highPass);
         double lowTarget = Math.Log(lowPass, 2), highTarget = Math.Log(highPass, 2);
-        if (jump)
+        if (start)
         {
-            jump = false;
             low = lowTarget;
             high = highTarget;
             if (!open) blend = 1f;
@@ -144,7 +152,7 @@ public class AudioTrackFilter : MonoBehaviour
         }
 
         int filtered = Math.Min(channels, MAX_CHANNELS);
-        for (int start = 0; start < data.Length; start += CHUNK * channels)
+        for (int chunk = 0; chunk < data.Length; chunk += CHUNK * channels)
         {
             low += (lowTarget - low) * glide;
             high += (highTarget - high) * glide;
@@ -155,8 +163,8 @@ public class AudioTrackFilter : MonoBehaviour
             float g = Coefficient(lowHz), a1 = 1f / (1f + g * (g + DAMPING)), a2 = g * a1, a3 = g * a2;
             float h = Coefficient(highHz), b1 = 1f / (1f + h * (h + DAMPING)), b2 = h * b1, b3 = h * b2;
 
-            int end = Math.Min(start + CHUNK * channels, data.Length);
-            for (int frame = start; frame < end; frame += channels)
+            int end = Math.Min(chunk + CHUNK * channels, data.Length);
+            for (int frame = chunk; frame < end; frame += channels)
             {
                 blend = Math.Min(1f, Math.Max(0f, blend + step));
                 for (int c = 0; c < filtered; c++)

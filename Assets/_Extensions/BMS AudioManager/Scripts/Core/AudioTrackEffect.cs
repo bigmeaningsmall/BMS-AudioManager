@@ -140,12 +140,13 @@ public abstract class AudioTrackEffect : MonoBehaviour
     private protected virtual void AfterPlay(float[] data, int channels) { }
 }
 
-/// <summary>The effects in use on a track, for its sources to feed. Null while one is off.</summary>
+/// <summary>The effects in use on a track: distortion settings, and what its sources should feed (null while off).</summary>
 internal class TrackEffects
 {
     public volatile EffectInput delay, reverb;
+    public volatile float DistortionMix, DistortionGain = 1f;
 
-    public bool InUse => delay != null || reverb != null;
+    public bool InUse => delay != null || reverb != null || DistortionMix > 0f;
 
     // Runs on the audio thread
     public void Record(float[] data, int channels)

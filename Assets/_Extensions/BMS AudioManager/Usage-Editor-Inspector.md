@@ -329,6 +329,7 @@ The **AudioTrack** component has a custom editor. In Play mode, select a track u
 - **Low pass** and **high pass** sliders for the channel's filter
 - **Mix**, **time** and **feedback** sliders for the channel's [delay](Usage-Code-API.md#track-delay)
 - **Mix** and **decay** sliders for the channel's [reverb](Usage-Code-API.md#track-reverb)
+- **Mix** and **drive** sliders for the channel's [distortion](Usage-Code-API.md#track-distortion)
 
 Effects are set from code, so use these sliders to find settings by ear.
 

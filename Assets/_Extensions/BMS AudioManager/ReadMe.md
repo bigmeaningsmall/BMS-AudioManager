@@ -31,6 +31,7 @@ A Unity audio management system featuring 3-source crossfading, an event-driven 
 - **Track Filters** - sweep a low pass or high pass over a whole channel, or have sounds open up from muffled or thin as they fade in
 - **Track Delay** - add echoes to a channel that ring on after the music stops or crossfades
 - **Track Reverb** - put a channel in a space, from a small room to a cathedral
+- **Track Distortion** - make a channel crunchier, from gentle warmth to fuzz, at about the same loudness
 - **5 Independent Tracks** - BGM, Ambient, Dialogue, Aux1, and Aux2 with separate state machines
 - **Full Fade Control** - FadeInOut and Crossfade types; target volume, pitch, or both
 - **SFX System** - Dynamic instantiation, looping, 3D positioning, pitch/volume randomisation, probability-based playback - all driven by the definition
@@ -378,7 +379,12 @@ end a piece on an echo, throw one moment of the music forward, or for a dreamlik
 ### Reverb
 
 `AudioEvent.TrackReverb` puts a channel in a space, with control of mix and decay, and `ClearReverb` lets the tail die away. `ClearEffects`
-turns the filter, delay and reverb off together. See the [Code API Reference](Usage-Code-API.md#track-reverb).
+turns the distortion, filter, delay and reverb off together. See the [Code API Reference](Usage-Code-API.md#track-reverb).
+
+### Distortion
+
+`AudioEvent.TrackDistortion` makes a channel crunchier, with control of mix and drive, and `ClearDistortion` takes it off. It comes before
+the filter, so the two together make a broken radio. See the [Code API Reference](Usage-Code-API.md#track-distortion).
 
 ---
 
@@ -476,6 +482,7 @@ In Play mode, select a track under the AudioManager in the Hierarchy (e.g. **BGM
 - Low pass and high pass sliders
 - Delay mix, time and feedback sliders
 - Reverb mix and decay sliders
+- Distortion mix and drive sliders
 
 ### Console Logging
 
@@ -691,7 +698,7 @@ Setup is in [Inspector & Editor Usage](Usage-Editor-Inspector.md#intensity-sets-
 - The generator only adds/updates auto-generated definitions - it never deletes them, so a renamed/removed clip leaves a stale definition to clean up by hand (see *Auto-generated vs your own definitions*)
 - `SplineFollower` needs the `com.unity.splines` package. Without it the spline scripts are left out and everything else still works
 - Stem Sets have been tested in the Unity 6 editor on Windows. Test on your target device before relying on them on phones or consoles
-- Track filters, delay and reverb have been tested in the Unity 6 editor on Windows. They run in C# on the audio thread, so test phones and consoles, and don't expect them to work in Web builds. Tracks only, not SFX
+- Track filters, delay, reverb and distortion have been tested in the Unity 6 editor on Windows. They run in C# on the audio thread, so test phones and consoles, and don't expect them to work in Web builds. Tracks only, not SFX
 - Mixer group slots on the AudioManager are optional - if left unassigned, audio sources route to whatever is set on the shared prefab
 
 ---

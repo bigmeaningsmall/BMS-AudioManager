@@ -10,7 +10,7 @@ using UnityEngine;
 ///   - its right-click [ContextMenu] entry on this component.
 ///
 /// CONTENTS
-///   1. Tracks          play, stop, pause, adjust, filter, delay, reverb, full control
+///   1. Tracks          play, stop, pause, adjust, filter, delay, reverb, distortion, full control
 ///   2. Adaptive music  intensity sets, stem sets, music that follows the game
 ///   3. SFX             one-shots, 3D, loops, full control, pause and stop all
 ///   4. Game patterns   ducking under dialogue, pause menu
@@ -231,10 +231,29 @@ public class AudioManagerUsageExample : MonoBehaviour
         AudioEvent.AdjustTrackVolume(AudioTrackType.BGM, musicVolume * 0.4f, 2f);
     }
 
-    [ContextMenu("Reverb/Clear all BGM effects")]
+    // Distortion replaces the sound with a crunchier one, for later sounds too, until cleared. The mix blends the two.
+
+    [ContextMenu("Distortion/Warm up BGM")]
+    private void WarmBGM() => AudioEvent.TrackDistortion(AudioTrackType.BGM, mix: 0.5f, drive: 0.4f, fadeDuration: 1f);
+
+    [ContextMenu("Distortion/Fuzz BGM")]
+    private void FuzzBGM() => AudioEvent.TrackDistortion(AudioTrackType.BGM, mix: 1f, drive: 0.9f, fadeDuration: 1f);
+
+    // Distortion comes before the filter, so the two together make a small, overloaded speaker
+    [ContextMenu("Distortion/BGM on a broken radio")]
+    private void BrokenRadioBGM()
+    {
+        AudioEvent.TrackDistortion(AudioTrackType.BGM, mix: 1f, drive: 0.8f, fadeDuration: 1f);
+        AudioEvent.FilterTrack(AudioTrackType.BGM, lowPass: 3000f, highPass: 500f, fadeDuration: 1f);
+    }
+
+    [ContextMenu("Distortion/Clear BGM")]
+    private void ClearBGMDistortion() => AudioEvent.ClearDistortion(AudioTrackType.BGM, 1f);
+
+    [ContextMenu("Effects/Clear all BGM effects")]
     private void ClearBGMEffects()
     {
-        AudioEvent.ClearEffects(AudioTrackType.BGM, 2f); // filter, delay and reverb
+        AudioEvent.ClearEffects(AudioTrackType.BGM, 2f); // distortion, filter, delay and reverb
         AudioEvent.AdjustTrackVolume(AudioTrackType.BGM, musicVolume, 2f);
     }
 
@@ -578,6 +597,13 @@ public class AudioManagerUsageExample : MonoBehaviour
         if (Button("BGM in a cathedral")) ReverbCathedral();
         if (Button("BGM in the distance")) DistantBGM();
         if (Button("Clear BGM reverb")) ClearBGMReverb();
+
+        Title("Distortion (channel)");
+        GUILayout.Label($"BGM distortion at {AudioManager.Instance.GetDistortionMix(AudioTrackType.BGM):P0}");
+        if (Button("Warm up BGM")) WarmBGM();
+        if (Button("Fuzz BGM")) FuzzBGM();
+        if (Button("BGM on a broken radio")) BrokenRadioBGM();
+        if (Button("Clear BGM distortion")) ClearBGMDistortion();
         if (Button("Clear all BGM effects")) ClearBGMEffects();
     }
 

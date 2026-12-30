@@ -284,6 +284,7 @@ public class AudioManager : MonoBehaviour
         AudioEventManager.FilterTrack += FilterTrack;
         AudioEventManager.TrackDelay += TrackDelay;
         AudioEventManager.TrackReverb += TrackReverb;
+        AudioEventManager.TrackDistortion += TrackDistortion;
         
         AudioEventManager.PlaySFX += PlaySoundEffect;
     }
@@ -301,6 +302,7 @@ public class AudioManager : MonoBehaviour
         AudioEventManager.FilterTrack -= FilterTrack;
         AudioEventManager.TrackDelay -= TrackDelay;
         AudioEventManager.TrackReverb -= TrackReverb;
+        AudioEventManager.TrackDistortion -= TrackDistortion;
         
         AudioEventManager.PlaySFX -= PlaySoundEffect;
     }
@@ -723,7 +725,7 @@ public class AudioManager : MonoBehaviour
         return track != null ? track.HighPass : AudioTrackFilter.OPEN_HIGH_PASS;
     }
 
-    // DELAY AND REVERB METHODS-----------------------------------------------------------------------------
+    // DISTORTION, DELAY AND REVERB METHODS------------------------------------------------------------------
 
     private void TrackDelay(AudioTrackType trackType, float mix, float time, float feedback, float fadeDuration, bool cutEchoes)
     {
@@ -759,6 +761,24 @@ public class AudioManager : MonoBehaviour
     {
         AudioTrack track = GetTrackByType(trackType);
         return track != null ? track.ReverbMix : 0f;
+    }
+
+    private void TrackDistortion(AudioTrackType trackType, float mix, float drive, float fadeDuration)
+    {
+        AudioTrack targetTrack = GetTrackByType(trackType);
+        if (targetTrack == null)
+        {
+            AudioDebug.LogError($"{trackType}Track reference is null!");
+            return;
+        }
+        targetTrack.SetDistortion(mix, drive, fadeDuration);
+    }
+
+    /// <summary>How much of a track is distorted right now, 0 to 1. 0 is off.</summary>
+    public float GetDistortionMix(AudioTrackType trackType)
+    {
+        AudioTrack track = GetTrackByType(trackType);
+        return track != null ? track.DistortionMix : 0f;
     }
 
     //override UpdateTrack methods for different parameters // todo implement this in the future

@@ -229,7 +229,7 @@ AudioEvent.ClearReverb(AudioTrackType.BGM);
 // Or fade that out too
 AudioEvent.ClearReverb(AudioTrackType.BGM, 0.5f, cutTail: true);
 
-// Filter, delay and reverb all off together
+// Distortion, filter, delay and reverb all off together
 AudioEvent.ClearEffects(AudioTrackType.BGM, 1f);
 
 // The mix right now, part way through any fade. 0 is off
@@ -246,6 +246,43 @@ float mix = AudioManager.Instance.GetReverbMix(AudioTrackType.BGM);
 - For distance, turn the reverb up and the track's volume down. The reverb follows the volume, so raise the mix to keep it.
 - Long decays make held notes build up, so use a lower mix for drones and pads.
 - It's the heaviest of the track effects, at about 2% of one processor core for each channel using it (measured in the editor). It uses one voice.
+
+---
+
+### Track Distortion
+
+Makes a channel crunchier, from gentle warmth to fuzz. Unlike the delay and reverb it changes the sound itself, and `mix` blends the
+two.
+
+```csharp
+// Bring distortion in over a second
+AudioEvent.TrackDistortion(AudioTrackType.BGM, mix: 1f, drive: 0.6f, fadeDuration: 1f);
+
+// Change the mix, and leave the drive as it is
+AudioEvent.TrackDistortion(AudioTrackType.BGM, 0.5f);
+
+// Take it off
+AudioEvent.ClearDistortion(AudioTrackType.BGM, 1f);
+
+// The mix right now, part way through any fade. 0 is off
+float mix = AudioManager.Instance.GetDistortionMix(AudioTrackType.BGM);
+
+// A broken radio: distortion, then a thin filter
+AudioEvent.TrackDistortion(AudioTrackType.BGM, mix: 1f, drive: 0.8f);
+AudioEvent.FilterTrack(AudioTrackType.BGM, lowPass: 3000f, highPass: 500f);
+```
+
+| | Range | |
+|---|---|---|
+| `mix` | 0 to 1 | How much of the sound is replaced by the distorted one. `1` is all of it |
+| `drive` | 0 to 1 | How hard it's distorted. `0` can barely be heard, `0.5` is crunchy and `1` is fuzz |
+
+- It belongs to the channel, like the other effects, and comes first: distortion, then filter, delay and reverb.
+- Drive doesn't work as a volume control. Loudness usually stays within a few dB, though quiet sounds come up a little at high drive.
+- A sound stays just as distorted while it fades or is ducked. 3D sounds clean up as they get further away.
+- How crunchy it sounds depends on how loud the clip itself is, so quiet recordings need more drive.
+- Each stem is distorted by itself, which stays clearer than distorting the whole mix.
+- It costs about 0.35% of one processor core for each sound playing (measured in the editor), and no voices.
 
 ---
 

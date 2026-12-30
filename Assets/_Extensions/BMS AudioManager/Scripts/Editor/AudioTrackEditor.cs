@@ -33,6 +33,7 @@ public class AudioTrackEditor : Editor
 
         DrawIntensity(track);
         DrawStems(track);
+        DrawDistortion(track);
         DrawFilter(track);
         DrawDelay(track);
         DrawReverb(track);
@@ -101,6 +102,18 @@ public class AudioTrackEditor : Editor
         float high = CutoffSlider("High Pass", track.HighPass);
         if (low >= 0f || high >= 0f) track.SetFilter(low, high);
         if (GUILayout.Button("Clear Filter")) track.SetFilter(AudioTrackFilter.OPEN_LOW_PASS, AudioTrackFilter.OPEN_HIGH_PASS, 0.5f);
+        EditorGUILayout.Space(5);
+    }
+
+    // The track's distortion, for finding settings by ear
+    private void DrawDistortion(AudioTrack track)
+    {
+        EditorGUILayout.LabelField("Distortion", EditorStyles.boldLabel);
+        EditorGUI.BeginChangeCheck();
+        float mix = EditorGUILayout.Slider("Mix", track.DistortionMix, 0f, 1f);
+        float drive = EditorGUILayout.Slider("Drive", track.DistortionDrive, 0f, 1f);
+        if (EditorGUI.EndChangeCheck()) track.SetDistortion(mix, drive);
+        if (GUILayout.Button("Clear Distortion")) track.SetDistortion(0f, fadeDuration: 0.5f);
         EditorGUILayout.Space(5);
     }
 

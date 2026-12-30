@@ -1882,6 +1882,7 @@ public class AudioTrack : MonoBehaviour
         float time = FadeDeltaTime;
         filterLow.Advance(time);
         filterHigh.Advance(time);
+        AdvanceDistortion(time);
         if (delay != null) delay.Advance(time, audioManager.GetMixerGroup(trackType));
         if (reverb != null) reverb.Advance(time, audioManager.GetMixerGroup(trackType));
 
@@ -1895,7 +1896,7 @@ public class AudioTrack : MonoBehaviour
 
     /// <summary>
     /// Applies the track's filter and the source's own filter fade to a source and its loop copies or stems, and
-    /// connects them to the track's delay and reverb.
+    /// connects them to the track's distortion, delay and reverb.
     /// </summary>
     /// <param name="silent">The source hasn't been heard yet, so it can start filtered rather than glide there.</param>
     private void UpdateFilter(AudioSource source, float time, bool silent = false)
@@ -1950,8 +1951,11 @@ public class AudioTrack : MonoBehaviour
 
     #endregion
 
-    // ==================== DELAY AND REVERB ====================
-    #region DELAY AND REVERB
+    // ==================== DISTORTION, DELAY AND REVERB ====================
+    #region DISTORTION, DELAY AND REVERB
+
+    private MovingValue distortionMix = new MovingValue(0f);
+    private MovingValue distortionDrive = new MovingValue(AudioTrackDistortion.DEFAULT_DRIVE);
 
     // Made the first time they are used
     private TrackEffects effects;
@@ -1960,6 +1964,37 @@ public class AudioTrack : MonoBehaviour
 
     private T CreateEffect<T>(string effectName) where T : AudioTrackEffect
         => AudioTrackEffect.Create<T>($"{effectName} ({trackType})", audioManager.transform, effects ??= new TrackEffects());
+
+    /// <summary>How much of the track is distorted right now, 0 to 1.</summary>
+    public float DistortionMix => distortionMix.Value;
+
+    /// <summary>How hard the track is distorted right now, 0 to 1.</summary>
+    public float DistortionDrive => distortionDrive.Value;
+
+    /// <summary>
+    /// Distort everything on this track, now and later, until it is changed or the mix is 0. It comes before the filter,
+    /// delay and reverb. Negative values are left as they are.
+    /// </summary>
+    /// <param name="mix">How much of the sound is replaced by the distorted one: 1 is all of it, 0 is off.</param>
+    /// <param name="drive">How hard it is distorted, 0 (barely) to 1 (fuzz). Loudness stays about the same.</param>
+    /// <param name="fadeDuration">Seconds to move there.</param>
+    public void SetDistortion(float mix, float drive = -1f, float fadeDuration = 0f)
+    {
+        // Not heard yet, so there is nothing to glide from
+        bool off = distortionMix.Value <= 0f && distortionMix.Target <= 0f;
+        if (drive >= 0f) distortionDrive.MoveTo(Mathf.Clamp01(drive), off ? 0f : fadeDuration);
+        if (mix >= 0f) distortionMix.MoveTo(Mathf.Clamp01(mix), fadeDuration);
+        if (distortionMix.Target > 0f) effects ??= new TrackEffects();
+    }
+
+    private void AdvanceDistortion(float time)
+    {
+        distortionMix.Advance(time);
+        distortionDrive.Advance(time);
+        if (effects == null) return;
+        effects.DistortionGain = AudioTrackDistortion.ToGain(distortionDrive.Value);
+        effects.DistortionMix = distortionMix.Value;
+    }
 
     /// <summary>How loud the track's echoes start right now, 0 to 1.</summary>
     public float DelayMix => delay != null ? delay.Mix : 0f;

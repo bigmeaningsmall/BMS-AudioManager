@@ -11,9 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   them ring out or fades them. Each channel has one delay that all its sounds feed, so echoes carry on after a stop, loop or crossfade.
 - **Track reverb.** `AudioEvent.TrackReverb(track, mix, decay, fadeDuration)` puts a channel in a space, and `ClearReverb` lets the tail
   die away or fades it. It works like the delay, and echoes go through it when both are on.
-- `AudioEvent.ClearEffects` clears a channel's filter, delay and reverb together.
-- The AudioTrack inspector has delay and reverb sliders, and `AudioManagerUsageExample` has examples of both, including echoing out to a
-  stop and music in the distance.
+- **Track distortion.** `AudioEvent.TrackDistortion(track, mix, drive, fadeDuration)` makes a channel crunchier without making it much
+  louder, and `ClearDistortion` takes it off. It comes before the filter, and fades and ducking don't change how distorted it sounds.
+- `AudioEvent.ClearEffects` clears a channel's distortion, filter, delay and reverb together.
+- The AudioTrack inspector has sliders for all three, and `AudioManagerUsageExample` has examples of each, including echoing out to a
+  stop, music in the distance and a broken radio.
 
 ## [4.0.0] - 2026-12-30
 
