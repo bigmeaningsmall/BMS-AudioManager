@@ -282,6 +282,8 @@ public class AudioManager : MonoBehaviour
         AudioEventManager.PlayStems += PlayStems;
         AudioEventManager.SetStem += SetStem;
         AudioEventManager.FilterTrack += FilterTrack;
+        AudioEventManager.TrackDelay += TrackDelay;
+        AudioEventManager.TrackReverb += TrackReverb;
         
         AudioEventManager.PlaySFX += PlaySoundEffect;
     }
@@ -297,6 +299,8 @@ public class AudioManager : MonoBehaviour
         AudioEventManager.PlayStems -= PlayStems;
         AudioEventManager.SetStem -= SetStem;
         AudioEventManager.FilterTrack -= FilterTrack;
+        AudioEventManager.TrackDelay -= TrackDelay;
+        AudioEventManager.TrackReverb -= TrackReverb;
         
         AudioEventManager.PlaySFX -= PlaySoundEffect;
     }
@@ -717,6 +721,44 @@ public class AudioManager : MonoBehaviour
     {
         AudioTrack track = GetTrackByType(trackType);
         return track != null ? track.HighPass : AudioTrackFilter.OPEN_HIGH_PASS;
+    }
+
+    // DELAY AND REVERB METHODS-----------------------------------------------------------------------------
+
+    private void TrackDelay(AudioTrackType trackType, float mix, float time, float feedback, float fadeDuration, bool cutEchoes)
+    {
+        AudioTrack targetTrack = GetTrackByType(trackType);
+        if (targetTrack == null)
+        {
+            AudioDebug.LogError($"{trackType}Track reference is null!");
+            return;
+        }
+        targetTrack.SetDelay(mix, time, feedback, fadeDuration, cutEchoes);
+    }
+
+    /// <summary>How loud a track's echoes start right now, 0 to 1. 0 is off.</summary>
+    public float GetDelayMix(AudioTrackType trackType)
+    {
+        AudioTrack track = GetTrackByType(trackType);
+        return track != null ? track.DelayMix : 0f;
+    }
+
+    private void TrackReverb(AudioTrackType trackType, float mix, float decay, float fadeDuration, bool cutTail)
+    {
+        AudioTrack targetTrack = GetTrackByType(trackType);
+        if (targetTrack == null)
+        {
+            AudioDebug.LogError($"{trackType}Track reference is null!");
+            return;
+        }
+        targetTrack.SetReverb(mix, decay, fadeDuration, cutTail);
+    }
+
+    /// <summary>How loud a track's reverb is right now, 0 to 1. 0 is off.</summary>
+    public float GetReverbMix(AudioTrackType trackType)
+    {
+        AudioTrack track = GetTrackByType(trackType);
+        return track != null ? track.ReverbMix : 0f;
     }
 
     //override UpdateTrack methods for different parameters // todo implement this in the future

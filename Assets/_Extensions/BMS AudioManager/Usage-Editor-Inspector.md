@@ -327,6 +327,10 @@ The **AudioTrack** component has a custom editor. In Play mode, select a track u
 - **State label** floating above each audio source in the Scene view
 - **Level buttons** while an Intensity Set or Stem Set plays, and a **volume slider per stem**
 - **Low pass** and **high pass** sliders for the channel's filter
+- **Mix**, **time** and **feedback** sliders for the channel's [delay](Usage-Code-API.md#track-delay)
+- **Mix** and **decay** sliders for the channel's [reverb](Usage-Code-API.md#track-reverb)
+
+Effects are set from code, so use these sliders to find settings by ear.
 
 ---
 

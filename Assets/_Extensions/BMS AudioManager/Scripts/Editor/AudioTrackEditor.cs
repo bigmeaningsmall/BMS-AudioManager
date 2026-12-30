@@ -34,6 +34,8 @@ public class AudioTrackEditor : Editor
         DrawIntensity(track);
         DrawStems(track);
         DrawFilter(track);
+        DrawDelay(track);
+        DrawReverb(track);
 
         // Dynamic progress and volume displays
         DrawLiveAudioInfo(track);
@@ -99,6 +101,31 @@ public class AudioTrackEditor : Editor
         float high = CutoffSlider("High Pass", track.HighPass);
         if (low >= 0f || high >= 0f) track.SetFilter(low, high);
         if (GUILayout.Button("Clear Filter")) track.SetFilter(AudioTrackFilter.OPEN_LOW_PASS, AudioTrackFilter.OPEN_HIGH_PASS, 0.5f);
+        EditorGUILayout.Space(5);
+    }
+
+    // The track's delay, for finding settings by ear
+    private void DrawDelay(AudioTrack track)
+    {
+        EditorGUILayout.LabelField("Delay", EditorStyles.boldLabel);
+        EditorGUI.BeginChangeCheck();
+        float mix = EditorGUILayout.Slider("Mix", track.DelayMix, 0f, 1f);
+        float time = EditorGUILayout.Slider("Time (seconds)", track.DelayTime, AudioTrackDelay.MIN_TIME, AudioTrackDelay.MAX_TIME);
+        float feedback = EditorGUILayout.Slider("Feedback", track.DelayFeedback, 0f, AudioTrackDelay.MAX_FEEDBACK);
+        if (EditorGUI.EndChangeCheck()) track.SetDelay(mix, time, feedback);
+        if (GUILayout.Button("Clear Delay")) track.SetDelay(0f, fadeDuration: 0.5f);
+        EditorGUILayout.Space(5);
+    }
+
+    // The track's reverb, for finding settings by ear
+    private void DrawReverb(AudioTrack track)
+    {
+        EditorGUILayout.LabelField("Reverb", EditorStyles.boldLabel);
+        EditorGUI.BeginChangeCheck();
+        float mix = EditorGUILayout.Slider("Mix", track.ReverbMix, 0f, 1f);
+        float decay = EditorGUILayout.Slider("Decay (seconds)", track.ReverbDecay, AudioTrackReverb.MIN_DECAY, AudioTrackReverb.MAX_DECAY);
+        if (EditorGUI.EndChangeCheck()) track.SetReverb(mix, decay);
+        if (GUILayout.Button("Clear Reverb")) track.SetReverb(0f, fadeDuration: 0.5f);
         EditorGUILayout.Space(5);
     }
 

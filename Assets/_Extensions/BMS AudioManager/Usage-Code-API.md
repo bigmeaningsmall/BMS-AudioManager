@@ -166,6 +166,89 @@ AudioEvent.PlayTrackFull(forestDef, 0.8f, 1f, 0f, FadeType.Crossfade, 3f, FadeTa
 
 ---
 
+### Track Delay
+
+Adds echoes to a channel. The music itself isn't changed. (This isn't the `delay` before a sound starts.)
+
+```csharp
+// Bring echoes in over a second
+AudioEvent.TrackDelay(AudioTrackType.BGM, mix: 0.4f, time: 0.375f, feedback: 0.45f, fadeDuration: 1f);
+
+// Change the mix, and leave the time and feedback as they are
+AudioEvent.TrackDelay(AudioTrackType.BGM, 0.2f);
+
+// Stop adding echoes. The ones already playing ring out
+AudioEvent.ClearDelay(AudioTrackType.BGM);
+
+// Or fade those out too
+AudioEvent.ClearDelay(AudioTrackType.BGM, 0.5f, cutEchoes: true);
+
+// The mix right now, part way through any fade. 0 is off
+float mix = AudioManager.Instance.GetDelayMix(AudioTrackType.BGM);
+```
+
+| | Range | |
+|---|---|---|
+| `mix` | 0 to 1 | How loud the first echo is. `1` is as loud as the sound itself |
+| `time` | 0.05 to 2 | Seconds between echoes. `60 / BPM` is one beat, and `45 / BPM` a dotted eighth. Changes at once |
+| `feedback` | 0 to 0.9 | How much of each echo comes back in the next. `0` is a single echo. High settings build up loudness on busy music |
+
+- It belongs to the channel, like the filter. It carries on through fades, loops, level changes and new sounds until you clear it.
+- Echoes ring on after the sound that made them stops, pauses or crossfades. They wait while `AudioListener.pause` is on, then carry on.
+- Echoes copy what was heard, so they follow the filter, fades, volume and 3D position of the moment they were made.
+- A stem set costs little more than a single track, as each channel has just one delay. It uses one voice while it's in use.
+
+**Echo out:** the music stops dead and its last moment echoes away.
+
+```csharp
+IEnumerator EchoOut()
+{
+    AudioEvent.TrackDelay(AudioTrackType.BGM, mix: 0.8f, time: 0.375f, feedback: 0.6f);
+    yield return new WaitForSecondsRealtime(0.375f);   // how much of the music to catch
+    AudioEvent.ClearDelay(AudioTrackType.BGM);
+    AudioEvent.StopTrack(AudioTrackType.BGM);          // leave this out to echo one moment over the music
+}
+```
+
+---
+
+### Track Reverb
+
+Puts a channel in a space. Like the delay, it's added on top of the sound, which isn't changed.
+
+```csharp
+// Bring reverb in over a second
+AudioEvent.TrackReverb(AudioTrackType.BGM, mix: 0.4f, decay: 2.5f, fadeDuration: 1f);
+
+// Change the mix, and leave the decay as it is
+AudioEvent.TrackReverb(AudioTrackType.BGM, 0.2f);
+
+// Stop adding reverb. The tail already playing dies away by itself
+AudioEvent.ClearReverb(AudioTrackType.BGM);
+
+// Or fade that out too
+AudioEvent.ClearReverb(AudioTrackType.BGM, 0.5f, cutTail: true);
+
+// Filter, delay and reverb all off together
+AudioEvent.ClearEffects(AudioTrackType.BGM, 1f);
+
+// The mix right now, part way through any fade. 0 is off
+float mix = AudioManager.Instance.GetReverbMix(AudioTrackType.BGM);
+```
+
+| | Range | |
+|---|---|---|
+| `mix` | 0 to 1 | How loud the reverb is. `1` is about as loud as the sound itself |
+| `decay` | 0.5 to 10 | Seconds the tail takes to die away. About `0.5` is a room, `2.5` a hall and `6` a cathedral |
+
+- It belongs to the channel and rings on after a stop, pause or crossfade, in the same way as the delay.
+- Echoes go through the reverb too when both are on.
+- For distance, turn the reverb up and the track's volume down. The reverb follows the volume, so raise the mix to keep it.
+- Long decays make held notes build up, so use a lower mix for drones and pads.
+- It's the heaviest of the track effects, at about 2% of one processor core for each channel using it (measured in the editor). It uses one voice.
+
+---
+
 ### Intensity Sets
 
 An **IntensitySet** asset holds versions of the same piece, calmest first. Changing level crossfades to the

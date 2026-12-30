@@ -300,6 +300,67 @@ public static class AudioEvent
     public static void ClearFilter(AudioTrackType trackType, float fadeDuration = 0f)
         => FilterTrack(trackType, AudioTrackFilter.OPEN_LOW_PASS, AudioTrackFilter.OPEN_HIGH_PASS, fadeDuration);
 
+    // ==================== DELAY ====================
+    // Echoes on whatever is on a channel, and anything played on it later, until changed or cleared.
+    // Not to be confused with the delay before a sound starts.
+
+    /// <summary>
+    /// Add echoes to a channel. Leave out the time and feedback to keep what they were.
+    /// </summary>
+    /// <param name="mix">How loud the first echo is: 1 is as loud as the sound itself, 0 is off.</param>
+    /// <param name="time">Seconds between echoes, 0.05 to 2. For music, 60 / BPM is one beat.</param>
+    /// <param name="feedback">How much of each echo comes back in the next, 0 (one echo) to 0.9 (a long trail).</param>
+    /// <param name="fadeDuration">Seconds to bring in the mix and feedback. The time changes at once.</param>
+    public static void TrackDelay(AudioTrackType trackType, float mix, float time = -1f, float feedback = -1f, float fadeDuration = 0f)
+    {
+        if (AudioEventManager.TrackDelay == null) { AudioDebug.LogUsageWarning("[AudioEvent] TrackDelay - no AudioManager in scene yet."); return; }
+        AudioEventManager.TrackDelay(trackType, mix, time, feedback, fadeDuration, false);
+    }
+
+    /// <summary>
+    /// Stop adding echoes to a channel. The ones already playing ring out.
+    /// </summary>
+    /// <param name="cutEchoes">Fade those out too, over the same time.</param>
+    public static void ClearDelay(AudioTrackType trackType, float fadeDuration = 0f, bool cutEchoes = false)
+    {
+        if (AudioEventManager.TrackDelay == null) { AudioDebug.LogUsageWarning("[AudioEvent] ClearDelay - no AudioManager in scene yet."); return; }
+        AudioEventManager.TrackDelay(trackType, 0f, -1f, -1f, fadeDuration, cutEchoes);
+    }
+
+    // ==================== REVERB ====================
+    // On whatever is on a channel, and anything played on it later, until changed or cleared.
+
+    /// <summary>
+    /// Add reverb to a channel. Leave out the decay to keep what it was.
+    /// </summary>
+    /// <param name="mix">How loud it is: 1 is about as loud as the sound itself, 0 is off.</param>
+    /// <param name="decay">Seconds the tail takes to die away: 0.5 is a room, 2.5 a hall, 10 vast.</param>
+    public static void TrackReverb(AudioTrackType trackType, float mix, float decay = -1f, float fadeDuration = 0f)
+    {
+        if (AudioEventManager.TrackReverb == null) { AudioDebug.LogUsageWarning("[AudioEvent] TrackReverb - no AudioManager in scene yet."); return; }
+        AudioEventManager.TrackReverb(trackType, mix, decay, fadeDuration, false);
+    }
+
+    /// <summary>
+    /// Stop adding reverb to a channel. The tail already playing dies away naturally.
+    /// </summary>
+    /// <param name="cutTail">Fade that out too, over the same time.</param>
+    public static void ClearReverb(AudioTrackType trackType, float fadeDuration = 0f, bool cutTail = false)
+    {
+        if (AudioEventManager.TrackReverb == null) { AudioDebug.LogUsageWarning("[AudioEvent] ClearReverb - no AudioManager in scene yet."); return; }
+        AudioEventManager.TrackReverb(trackType, 0f, -1f, fadeDuration, cutTail);
+    }
+
+    /// <summary>
+    /// Clear a channel's filter, delay and reverb together. Echoes and reverb already playing die away naturally.
+    /// </summary>
+    public static void ClearEffects(AudioTrackType trackType, float fadeDuration = 0f)
+    {
+        ClearFilter(trackType, fadeDuration);
+        ClearDelay(trackType, fadeDuration);
+        ClearReverb(trackType, fadeDuration);
+    }
+
     // SFX playback is SoundDefinition / SoundId only. The legacy string-based PlaySFX / PlaySFX3D /
     // PlayLoopedSFX / PlayRandomSFX overloads were removed with the Resources lookup (bank-only workflow).
 

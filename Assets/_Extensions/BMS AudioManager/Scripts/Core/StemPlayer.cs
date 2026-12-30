@@ -193,15 +193,15 @@ internal class StemPlayer
         if (leader.tail != null) tailAligner.Check(Array.ConvertAll(layers, l => l.tail), value);
     }
 
-    /// <summary>Filters every stem, along with the next loop and the ending of the last one.</summary>
-    public void SetFilter(float lowPass, float highPass, bool silent)
+    /// <summary>Filters every stem and feeds it to the track's effects, along with the next loop and the ending of the last one.</summary>
+    internal void SetFilter(float lowPass, float highPass, bool silent, TrackEffects effects)
     {
         silent |= IsStarting;
         foreach (Layer layer in layers)
         {
-            AudioTrackFilter.Set(layer.source, lowPass, highPass, silent);
-            AudioTrackFilter.Set(layer.tail, lowPass, highPass, silent);
-            AudioTrackFilter.Set(layer.next, lowPass, highPass, true);
+            AudioTrackFilter.Set(layer.source, lowPass, highPass, silent, effects);
+            AudioTrackFilter.Set(layer.tail, lowPass, highPass, silent, effects);
+            AudioTrackFilter.Set(layer.next, lowPass, highPass, true, effects);
         }
     }
 

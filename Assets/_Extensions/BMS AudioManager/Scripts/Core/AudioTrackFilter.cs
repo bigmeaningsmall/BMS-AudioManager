@@ -12,7 +12,7 @@ public enum FilterFade
 /// <summary>
 /// A simple low pass and high pass filter on one of a track's audio sources (12 dB per octave, no resonance).
 /// AudioTrack adds it the first time a source is filtered and controls it from then on. Use
-/// AudioEvent.FilterTrack to filter a track.
+/// AudioEvent.FilterTrack to filter a track. It also feeds the filtered sound to the track's delay and reverb.
 ///
 /// Used instead of Unity's filters because their cutoff can't be swept smoothly (the high pass crackles) or
 /// switched on during a sound without a click. When fully open it leaves the audio untouched.
@@ -77,12 +77,14 @@ public class AudioTrackFilter : MonoBehaviour
         => source.TryGetComponent(out AudioTrackFilter filter) ? filter : source.gameObject.AddComponent<AudioTrackFilter>();
 
     /// <param name="silent">The source hasn't been heard yet, so jump straight to the cutoffs instead of gliding.</param>
-    internal static void Set(AudioSource source, float lowPass, float highPass, bool silent)
+    /// <param name="effects">What the source should feed, or null if the track has never used any.</param>
+    internal static void Set(AudioSource source, float lowPass, float highPass, bool silent, TrackEffects effects)
     {
         if (source == null) return;
         AudioTrackFilter filter = Of(source);
         filter.lowPass = lowPass;
         filter.highPass = highPass;
+        filter.effects = effects;
         if (silent) filter.jump = true;
     }
 
@@ -97,6 +99,7 @@ public class AudioTrackFilter : MonoBehaviour
 
     private volatile float lowPass = OPEN_LOW_PASS, highPass = OPEN_HIGH_PASS;
     private volatile bool jump;
+    private volatile TrackEffects effects;
 
     private float sampleRate;
     private float glide, blendStep;
@@ -116,7 +119,12 @@ public class AudioTrackFilter : MonoBehaviour
     private void OnAudioFilterRead(float[] data, int channels)
     {
         if (sampleRate <= 0f) return;
+        Filter(data, channels);
+        effects?.Record(data, channels);
+    }
 
+    private void Filter(float[] data, int channels)
+    {
         bool open = IsOpen(lowPass, highPass);
         double lowTarget = Math.Log(lowPass, 2), highTarget = Math.Log(highPass, 2);
         if (jump)

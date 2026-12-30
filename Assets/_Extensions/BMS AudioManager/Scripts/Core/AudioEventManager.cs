@@ -45,6 +45,8 @@ public static class AudioEventManager
     public delegate void AudioEvent_PlayStems(StemSet set, int level, Transform attachTo);
     public delegate void AudioEvent_SetStem(AudioTrackType trackType, string stemName, float volume, float fadeDuration);
     public delegate void AudioEvent_FilterTrack(AudioTrackType trackType, float lowPass, float highPass, float fadeDuration);
+    public delegate void AudioEvent_TrackDelay(AudioTrackType trackType, float mix, float time, float feedback, float fadeDuration, bool cutEchoes);
+    public delegate void AudioEvent_TrackReverb(AudioTrackType trackType, float mix, float decay, float fadeDuration, bool cutTail);
     
     // Define a delegate for audio events - SFX
 
@@ -73,6 +75,10 @@ public static class AudioEventManager
     public static AudioEvent_SetStem SetStem;
     // sweeping a track's low pass and high pass filters
     public static AudioEvent_FilterTrack FilterTrack;
+    // adding echoes to a track
+    public static AudioEvent_TrackDelay TrackDelay;
+    // adding reverb to a track
+    public static AudioEvent_TrackReverb TrackReverb;
     
     
     // --- Events --- SFX - OneShots

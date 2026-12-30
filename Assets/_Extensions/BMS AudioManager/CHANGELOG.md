@@ -4,6 +4,17 @@ All notable changes to **BMS Audio Manager** are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Track delay.** `AudioEvent.TrackDelay(track, mix, time, feedback, fadeDuration)` adds echoes to a channel, and `ClearDelay` lets
+  them ring out or fades them. Each channel has one delay that all its sounds feed, so echoes carry on after a stop, loop or crossfade.
+- **Track reverb.** `AudioEvent.TrackReverb(track, mix, decay, fadeDuration)` puts a channel in a space, and `ClearReverb` lets the tail
+  die away or fades it. It works like the delay, and echoes go through it when both are on.
+- `AudioEvent.ClearEffects` clears a channel's filter, delay and reverb together.
+- The AudioTrack inspector has delay and reverb sliders, and `AudioManagerUsageExample` has examples of both, including echoing out to a
+  stop and music in the distance.
+
 ## [4.0.0] - 2026-12-30
 
 Adaptive music: loop cues, synced intensity levels, stems and filters. Plus fixes to pausing, fading and attached sounds.

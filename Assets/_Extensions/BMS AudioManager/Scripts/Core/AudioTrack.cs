@@ -1882,6 +1882,8 @@ public class AudioTrack : MonoBehaviour
         float time = FadeDeltaTime;
         filterLow.Advance(time);
         filterHigh.Advance(time);
+        if (delay != null) delay.Advance(time, audioManager.GetMixerGroup(trackType));
+        if (reverb != null) reverb.Advance(time, audioManager.GetMixerGroup(trackType));
 
         // Filter fades hold while stems are about to start, as volume fades do
         UpdateFilter(mainSource, IsStarting(mainSource) ? 0f : time);
@@ -1891,7 +1893,10 @@ public class AudioTrack : MonoBehaviour
         UpdateFilter(readySource, 0f, true);
     }
 
-    /// <summary>Applies the track's filter and the source's own filter fade to a source and its loop copies or stems.</summary>
+    /// <summary>
+    /// Applies the track's filter and the source's own filter fade to a source and its loop copies or stems, and
+    /// connects them to the track's delay and reverb.
+    /// </summary>
     /// <param name="silent">The source hasn't been heard yet, so it can start filtered rather than glide there.</param>
     private void UpdateFilter(AudioSource source, float time, bool silent = false)
     {
@@ -1904,18 +1909,18 @@ public class AudioTrack : MonoBehaviour
             low = Mathf.Min(low, filter.FadeLowPass);
             high = Mathf.Max(high, filter.FadeHighPass);
         }
-        else if (AudioTrackFilter.IsOpen(low, high)) return; // never filtered
+        else if (AudioTrackFilter.IsOpen(low, high) && (effects == null || !effects.InUse)) return; // never used
 
         if (StemsOf(source) is StemPlayer stems)
         {
-            stems.SetFilter(low, high, silent);
+            stems.SetFilter(low, high, silent, effects);
             return;
         }
 
-        AudioTrackFilter.Set(source, low, high, silent);
+        AudioTrackFilter.Set(source, low, high, silent, effects);
         if (!source.TryGetComponent(out AudioLoopCue cue)) return;
-        AudioTrackFilter.Set(cue.Tail, low, high, false);
-        AudioTrackFilter.Set(cue.Next, low, high, true);
+        AudioTrackFilter.Set(cue.Tail, low, high, false, effects);
+        AudioTrackFilter.Set(cue.Next, low, high, true, effects);
     }
 
     /// <summary>Starts a new sound filtered and opens it up, if it has a filter fade. Call before playing it.</summary>
@@ -1941,6 +1946,73 @@ public class AudioTrack : MonoBehaviour
     private static void OpenFilterFade(AudioSource source, float duration)
     {
         if (source != null && source.TryGetComponent(out AudioTrackFilter filter)) filter.FadeOpen(duration);
+    }
+
+    #endregion
+
+    // ==================== DELAY AND REVERB ====================
+    #region DELAY AND REVERB
+
+    // Made the first time they are used
+    private TrackEffects effects;
+    private AudioTrackDelay delay;
+    private AudioTrackReverb reverb;
+
+    private T CreateEffect<T>(string effectName) where T : AudioTrackEffect
+        => AudioTrackEffect.Create<T>($"{effectName} ({trackType})", audioManager.transform, effects ??= new TrackEffects());
+
+    /// <summary>How loud the track's echoes start right now, 0 to 1.</summary>
+    public float DelayMix => delay != null ? delay.Mix : 0f;
+
+    /// <summary>Seconds between echoes.</summary>
+    public float DelayTime => delay != null ? delay.EchoTime : AudioTrackDelay.DEFAULT_TIME;
+
+    /// <summary>How much of each echo comes back in the next right now, 0 to 0.9.</summary>
+    public float DelayFeedback => delay != null ? delay.Feedback : AudioTrackDelay.DEFAULT_FEEDBACK;
+
+    /// <summary>
+    /// Add echoes to everything on this track, now and later, until it is changed or the mix is 0. Echoes already
+    /// playing ring out. Negative values are left as they are.
+    /// </summary>
+    /// <param name="mix">How loud the first echo is: 1 is as loud as the sound itself, 0 is off.</param>
+    /// <param name="time">Seconds between echoes, 0.05 to 2. Changes at once.</param>
+    /// <param name="feedback">How much of each echo comes back in the next, 0 (one echo) to 0.9 (a long trail).</param>
+    /// <param name="fadeDuration">Seconds to move the mix and feedback there.</param>
+    /// <param name="cutEchoes">Also fade out the echoes already playing.</param>
+    public void SetDelay(float mix, float time = -1f, float feedback = -1f, float fadeDuration = 0f, bool cutEchoes = false)
+    {
+        if (delay == null)
+        {
+            if (mix <= 0f && time < 0f && feedback < 0f) return;
+            delay = CreateEffect<AudioTrackDelay>("Delay");
+        }
+        delay.Set(mix, time, feedback, fadeDuration);
+        if (cutEchoes) delay.Cut(fadeDuration);
+    }
+
+    /// <summary>How loud the track's reverb is right now, 0 to 1.</summary>
+    public float ReverbMix => reverb != null ? reverb.Mix : 0f;
+
+    /// <summary>Seconds the reverb takes to die away right now.</summary>
+    public float ReverbDecay => reverb != null ? reverb.Decay : AudioTrackReverb.DEFAULT_DECAY;
+
+    /// <summary>
+    /// Add reverb to everything on this track, now and later, until it is changed or the mix is 0. The tail already
+    /// playing dies away naturally. Negative values are left as they are.
+    /// </summary>
+    /// <param name="mix">How loud it is: 1 is about as loud as the sound itself, 0 is off.</param>
+    /// <param name="decay">Seconds the tail takes to die away, 0.5 (a room) to 10 (vast).</param>
+    /// <param name="fadeDuration">Seconds to move there.</param>
+    /// <param name="cutTail">Also fade out the tail already playing.</param>
+    public void SetReverb(float mix, float decay = -1f, float fadeDuration = 0f, bool cutTail = false)
+    {
+        if (reverb == null)
+        {
+            if (mix <= 0f && decay < 0f) return;
+            reverb = CreateEffect<AudioTrackReverb>("Reverb");
+        }
+        reverb.Set(mix, decay, fadeDuration);
+        if (cutTail) reverb.Cut(fadeDuration);
     }
 
     #endregion

@@ -10,7 +10,7 @@ using UnityEngine;
 ///   - its right-click [ContextMenu] entry on this component.
 ///
 /// CONTENTS
-///   1. Tracks          play, stop, pause, adjust, filter, full control
+///   1. Tracks          play, stop, pause, adjust, filter, delay, reverb, full control
 ///   2. Adaptive music  intensity sets, stem sets, music that follows the game
 ///   3. SFX             one-shots, 3D, loops, full control, pause and stop all
 ///   4. Game patterns   ducking under dialogue, pause menu
@@ -180,6 +180,63 @@ public class AudioManagerUsageExample : MonoBehaviour
     // One filter by itself, following a value. Call it as often as you like. Here far away is muffled.
     private void FilterByDistance(float distance, float maxDistance)
         => AudioEvent.LowPassTrack(AudioTrackType.BGM, Mathf.Lerp(22000f, 500f, distance / maxDistance), 0.1f);
+
+    // Delay adds echoes to a channel, for later sounds too, until cleared. Echoes already playing ring out, even
+    // when the sound that made them has stopped. For a time that fits the music, 60 / BPM is one beat.
+
+    [ContextMenu("Delay/Add echoes to BGM")]
+    private void EchoBGM() => AudioEvent.TrackDelay(AudioTrackType.BGM, mix: 0.4f, time: 0.375f, feedback: 0.45f, fadeDuration: 1f);
+
+    [ContextMenu("Delay/Clear BGM (echoes ring out)")]
+    private void ClearBGMDelay() => AudioEvent.ClearDelay(AudioTrackType.BGM, 1f);
+
+    // Catch one moment of the music and let it repeat over what comes next
+    [ContextMenu("Delay/Throw one echo")]
+    private void ThrowEcho() => StartCoroutine(ThrowEchoRoutine());
+
+    private IEnumerator ThrowEchoRoutine()
+    {
+        AudioEvent.TrackDelay(AudioTrackType.BGM, mix: 0.8f, time: 0.375f, feedback: 0.6f);
+        yield return new WaitForSecondsRealtime(0.375f);
+        AudioEvent.ClearDelay(AudioTrackType.BGM);
+    }
+
+    // A dramatic ending: the music stops dead and its last moment echoes away
+    [ContextMenu("Delay/Echo out and stop BGM")]
+    private void EchoOutBGM() => StartCoroutine(EchoOutRoutine());
+
+    private IEnumerator EchoOutRoutine()
+    {
+        yield return ThrowEchoRoutine();
+        AudioEvent.StopTrack(AudioTrackType.BGM);
+    }
+
+    // Reverb puts a channel in a space, for later sounds too, until cleared. The tail rings out by itself.
+
+    [ContextMenu("Reverb/BGM in a small room")]
+    private void ReverbRoom() => AudioEvent.TrackReverb(AudioTrackType.BGM, mix: 0.3f, decay: 0.6f, fadeDuration: 1f);
+
+    [ContextMenu("Reverb/BGM in a cathedral")]
+    private void ReverbCathedral() => AudioEvent.TrackReverb(AudioTrackType.BGM, mix: 0.5f, decay: 6f, fadeDuration: 1f);
+
+    [ContextMenu("Reverb/Clear BGM (tail rings out)")]
+    private void ClearBGMReverb() => AudioEvent.ClearReverb(AudioTrackType.BGM, 1f);
+
+    // Muffled and far away: less treble, lots of reverb, and the sound itself turned down
+    [ContextMenu("Reverb/BGM in the distance")]
+    private void DistantBGM()
+    {
+        AudioEvent.LowPassTrack(AudioTrackType.BGM, 1200f, 2f);
+        AudioEvent.TrackReverb(AudioTrackType.BGM, mix: 1f, decay: 4f, fadeDuration: 2f);
+        AudioEvent.AdjustTrackVolume(AudioTrackType.BGM, musicVolume * 0.4f, 2f);
+    }
+
+    [ContextMenu("Reverb/Clear all BGM effects")]
+    private void ClearBGMEffects()
+    {
+        AudioEvent.ClearEffects(AudioTrackType.BGM, 2f); // filter, delay and reverb
+        AudioEvent.AdjustTrackVolume(AudioTrackType.BGM, musicVolume, 2f);
+    }
 
     // ============================================================ 2. ADAPTIVE MUSIC
     // Fade time and whether changes wait for the next beat or bar are set on the assets.
@@ -507,6 +564,21 @@ public class AudioManagerUsageExample : MonoBehaviour
         if (Button("Muffle BGM")) MuffleBGM();
         if (Button("Thin BGM out")) ThinBGM();
         if (Button("Clear BGM filter")) ClearBGMFilter();
+
+        Title("Delay (channel)");
+        GUILayout.Label($"BGM echoes at {AudioManager.Instance.GetDelayMix(AudioTrackType.BGM):P0}");
+        if (Button("Add echoes to BGM")) EchoBGM();
+        if (Button("Throw one echo")) ThrowEcho();
+        if (Button("Echo out and stop BGM")) EchoOutBGM();
+        if (Button("Clear BGM delay")) ClearBGMDelay();
+
+        Title("Reverb (channel)");
+        GUILayout.Label($"BGM reverb at {AudioManager.Instance.GetReverbMix(AudioTrackType.BGM):P0}");
+        if (Button("BGM in a small room")) ReverbRoom();
+        if (Button("BGM in a cathedral")) ReverbCathedral();
+        if (Button("BGM in the distance")) DistantBGM();
+        if (Button("Clear BGM reverb")) ClearBGMReverb();
+        if (Button("Clear all BGM effects")) ClearBGMEffects();
     }
 
     private void AdaptiveTab()
