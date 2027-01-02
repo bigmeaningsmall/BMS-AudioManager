@@ -22,10 +22,18 @@ public class AudioEventSenderSFXEditor : Editor
 
             if (property.name == "useDefinitionDefaults" && fromDefinition)
                 EditorGUILayout.HelpBox("Greyed out settings come from the Sound Definition. Untick to use the ones here instead.", MessageType.Info);
+
+            if (property.name == "spatialBlend" && !fromDefinition && property.floatValue <= 0f && IsAttached)
+                EditorGUILayout.HelpBox("This is attached to something, but Spatial Blend is 0, so it will be 2D: as loud everywhere, wherever it is.", MessageType.Warning);
         }
 
         serializedObject.ApplyModifiedProperties();
     }
+
+    // A custom position replaces these, and is always 3D
+    private bool IsAttached => !serializedObject.FindProperty("useCustomPosition").boolValue
+                               && (serializedObject.FindProperty("attachSoundToThisTransform").boolValue
+                                   || serializedObject.FindProperty("transformToAttachTo").objectReferenceValue != null);
 
     // Replaced by the definition's. Matches AudioEventSenderSFX.PlaySFX.
     private static bool IsOverride(string setting)

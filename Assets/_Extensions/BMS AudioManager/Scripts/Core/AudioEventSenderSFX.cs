@@ -188,7 +188,7 @@ public class AudioEventSenderSFX : MonoBehaviour, IAudioEventSender
         if (useCustomPosition)
         {
             // Use custom Vector3 position, will attach to AudioManager
-            position = customPosition;
+            position = AudioManager.ExactPosition(customPosition);
         }
         else if (attachSoundToThisTransform)
         {
@@ -215,7 +215,7 @@ public class AudioEventSenderSFX : MonoBehaviour, IAudioEventSender
             usePitch          = soundDefinition.pitch;
             useRandomisePitch = soundDefinition.randomizePitch;
             usePitchRange     = soundDefinition.pitchRange;
-            useSpatialBlend   = soundDefinition.spatialBlend;
+            useSpatialBlend   = attachTo != null || useCustomPosition ? soundDefinition.PlacedSpatialBlend : soundDefinition.spatialBlend;
             useLoop           = soundDefinition.loop;
             useDelay          = soundDefinition.NextSfxDelay();
             useChance         = soundDefinition.percentChanceToPlay;

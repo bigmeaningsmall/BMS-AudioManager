@@ -220,7 +220,7 @@ public class AudioEventSender : MonoBehaviour
         {
             useVolume = soundDefinition.volume;
             usePitch = soundDefinition.pitch;
-            useSpatialBlend = soundDefinition.spatialBlend;
+            useSpatialBlend = targetTransform != null ? soundDefinition.PlacedSpatialBlend : soundDefinition.spatialBlend;
             useLoop = soundDefinition.loop;
             useFadeType = soundDefinition.fadeType;
             useFadeDuration = soundDefinition.fadeDuration;

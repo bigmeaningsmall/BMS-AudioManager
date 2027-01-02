@@ -58,7 +58,7 @@ Use this to play, stop, or pause any track (BGM, Ambient, Dialogue, Aux1 or Aux2
 | **Use Definition Defaults** | On: the definition's settings are used. Off: the sender's replace them. See [Which settings win](#which-settings-win) |
 | **Volume** | Playback volume 0–1 (used when *Use Definition Defaults* is off) |
 | **Pitch** | Playback pitch (1 = normal, 0.5 = half speed, 2 = double) |
-| **Spatial Blend** | 0 = 2D stereo, 1 = full 3D positional |
+| **Spatial Blend** | 0 = 2D stereo, 1 = full 3D positional. See [3D Sounds](#3d-sounds---where-they-play-and-how-far-they-carry) |
 | **Loop** | Keep looping until stopped |
 | **Play On Enabled** | Auto-play when the GameObject is enabled/activated |
 | **Fade Type** | `FadeInOut` - fade out old then fade in new; `Crossfade` - overlap simultaneously |
@@ -85,6 +85,18 @@ Use this to play, stop, or pause any track (BGM, Ambient, Dialogue, Aux1 or Aux2
 - `Stop` and `Pause` take their fade time and target from the same place as `Play`.
 - `AdjustParameters` always uses the sender's volume, pitch, spatial blend, loop and fade, even with it on.
 - The definition asset is never changed, so other senders and code calls aren't affected.
+
+### 3D Sounds - Where They Play and How Far They Carry
+
+This goes for tracks and for SFX senders.
+
+- **Attach it or give it a position** and it plays in 3D from there. A definition with **Spatial Blend** `0` counts as `1` here, and
+  anything in between is kept.
+- **Using the sender's own settings?** When attached, its **Spatial Blend** is used as it is, so `0` is 2D. The inspector warns you.
+- **Neither attached nor positioned:** a 2D sound plays as normal. A 3D sound plays from the AudioManager, and a warning tells you if
+  that is too far away to hear.
+- **Min Distance** is how close you have to be for full volume. Past it, the level halves (-6 dB) each time the distance doubles.
+- **Max Distance** is where it goes silent, easing out over the last part. To hear a sound from further away, raise Min Distance.
 
 ### Loop Cue - Seamless Loops for Tracks with Endings
 
@@ -244,16 +256,16 @@ Use this for footsteps, pickups, ambient bird chirps, buttons, or any one-shot /
 | **Pitch** | 1 = normal |
 | **Randomise Pitch** | Vary pitch slightly on each play |
 | **Pitch Range** | How much to vary pitch when Randomise Pitch is on |
-| **Spatial Blend** | 0 = 2D, 1 = full 3D |
+| **Spatial Blend** | 0 = 2D, 1 = full 3D. See [3D Sounds](#3d-sounds---where-they-play-and-how-far-they-carry) |
 | **Loop** | Keep looping |
 | **Percentage Chance To Play** | 0–100 - e.g. 40 means it only plays 40% of the time |
 | **Randomise Delay** | Wait a random time, up to Event Delay |
 | **Event Delay** | Seconds to wait before playing, or the longest wait when Randomise Delay is on |
 | **Attach Sound To This Transform** | SFX follows this GameObject's position. If it is destroyed, one-shots finish where it was and loops stop |
 | **Transform To Attach To** | Attach to a different transform instead |
-| **Use Custom 3D Settings** | Override the default min/max hearing distances |
-| **Min Distance / Max Distance** | Audible range when Use Custom 3D Settings is on |
-| **Use Custom Position** | Play at a fixed world position instead of a transform |
+| **Use Custom 3D Settings** | Use the distances below instead of 1 and 500. Only when *Use Definition Defaults* is off |
+| **Min Distance / Max Distance** | Full volume up to Min, silent from Max on |
+| **Use Custom Position** | Play at a fixed world position instead of a transform. Always 3D |
 | **Custom Position** | The world position to play at when above is enabled |
 | **Event Name** | Optional label for debug logs |
 
@@ -372,7 +384,8 @@ Slots left empty will fall back to the prefab's default output.
 7. Leave **Use Definition Defaults** on (volume/fade/etc. come from the definition), or untick to set **Volume** `0.7`, **Fade Type** `Crossfade`, **Fade Duration** `3` here
 8. Set **Collision Type** → `Trigger`, **Target Tag** → `Player`
 9. Set **On Enter Action** → `Play`, **On Exit Action** → `Stop`
-10. Optionally tick **Attach To This Transform** if you want the ambient to be positionally 3D
+10. Optionally tick **Attach To This Transform** if you want the ambient to come from the cave in 3D, and set the definition's
+    **Min/Max Distance** to how far it should carry
 
 Done - no code written. (Make sure the definition's bank is loaded - MasterBank in the AudioManager's Startup Banks, or a SceneAudioBank.)
 
@@ -391,7 +404,8 @@ Done - no code written. (Make sure the definition's bank is loaded - MasterBank 
 3. Add a **Box Collider**, tick **Is Trigger**, size it to the gravel patch
 4. Add component **AudioEventSenderSFX**
 5. Drag the footsteps **Sound Definition** into the **Sound Definition** slot
-6. Leave **Use Definition Defaults** on — all the variation/pitch/chance/3D settings come from the definition
+6. Leave **Use Definition Defaults** on — all the variation/pitch/chance/3D settings come from the definition - and tick
+   **Attach Sound To This Transform** so it plays from the gravel
 7. Set **Collision Type** → `Trigger`, **Target Tag** → `Player`
 
 Done. One configured definition now drives the variety; the same definition works identically from code (`AudioEvent.PlaySFX(...)`).

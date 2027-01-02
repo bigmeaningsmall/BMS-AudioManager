@@ -70,12 +70,7 @@ public class AudioTrack : MonoBehaviour
     {
         if (source == null) return;
         source.spatialBlend = spatialBlend;
-        if (spatialBlend > 0f)
-        {
-            source.rolloffMode = AudioRolloffMode.Logarithmic;
-            source.minDistance = currentMinDistance;
-            source.maxDistance = currentMaxDistance;
-        }
+        if (spatialBlend > 0f) AudioRolloff.Apply(source, currentMinDistance, currentMaxDistance);
     }
     
     // Active coroutines
@@ -1670,9 +1665,7 @@ public class AudioTrack : MonoBehaviour
         source.volume = 0f;
         source.pitch = pitch;
         source.spatialBlend = mainSource.spatialBlend;
-        source.rolloffMode = mainSource.rolloffMode;
-        source.minDistance = mainSource.minDistance;
-        source.maxDistance = mainSource.maxDistance;
+        AudioRolloff.Copy(mainSource, source);
         source.timeSamples = Mathf.Clamp((int)(readyPosition * clip.frequency), 0, clip.samples - 1);
         source.PlayScheduled(readyStart);
 

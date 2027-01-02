@@ -326,9 +326,7 @@ public class AudioLoopCue : MonoBehaviour
         other.volume = Volume * otherGain;
         other.pitch = source.pitch;
         other.spatialBlend = source.spatialBlend;
-        other.rolloffMode = source.rolloffMode;
-        other.minDistance = source.minDistance;
-        other.maxDistance = source.maxDistance;
+        AudioRolloff.Copy(source, other);
         AudioFollow.Attach(other, AudioFollow.TargetOf(source));
         other.transform.position = transform.position;
     }

@@ -86,9 +86,9 @@ public class SoundDefinition : ScriptableObject
     [Range(0f, 5f)] public float delay = 0f;
 
     [Header("3D Settings (spatialised tracks + SFX)")]
-    [Tooltip("Rolloff distances used whenever spatialBlend > 0 - applies to 3D-attached tracks AND SFX.")]
+    [Tooltip("Full volume up to this distance, then quieter further away. Used by tracks and SFX whenever they are 3D.")]
     [Range(0f, 100f)] public float minDistance = 1f;
-    [Tooltip("3D rolloff far distance.")]
+    [Tooltip("Silent from this distance on.")]
     [Range(1f, 500f)] public float maxDistance = 500f;
 
     /// <summary>Volume for this play - jittered within +/- volumeRange when set, else the base volume.</summary>
@@ -104,6 +104,12 @@ public class SoundDefinition : ScriptableObject
     /// way so the retrieval strategy (direct ref now, Addressables later) stays swappable here.
     /// </summary>
     public AudioClip GetClip() => clip;
+
+    /// <summary>
+    /// Spatial blend for playing attached to something or at a position: the definition's own, or fully 3D if that is 0,
+    /// as where a sound is can't be heard in 2D.
+    /// </summary>
+    internal float PlacedSpatialBlend => spatialBlend > 0f ? spatialBlend : 1f;
 
     /// <summary>
     /// Returns a random clip from the pool of (clip + variations). Falls back to the primary

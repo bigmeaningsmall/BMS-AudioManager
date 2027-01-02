@@ -16,6 +16,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `AudioEvent.ClearEffects` clears a channel's distortion, filter, delay and reverb together.
 - The AudioTrack inspector has sliders for all three, and `AudioManagerUsageExample` has examples of each, including echoing out to a
   stop, music in the distance and a broken radio.
+- A console warning when a 3D sound can't be heard because it has nothing to play from and the AudioManager is out of its range.
+
+### Changed
+- **3D sounds are silent from their Max Distance on.** They used to stop getting quieter there, so a short range was still heard
+  everywhere. They sound the same as before up close, and ease out over the last part of the range. This covers tracks, stems and SFX.
+
+### Fixed
+- **Senders played attached sounds in 2D** when the definition's Spatial Blend was 0. They now play in 3D, like the same call in code.
+  If you liked one in 2D, untick its attach setting.
+- **Custom Position on the SFX sender** was only 10% 3D when Spatial Blend was 0. It is now fully 3D.
+- **`PlaySFX(def, position)` at exactly (0, 0, 0)** played from the AudioManager. So did a Custom Position of (0, 0, 0).
 
 ## [4.0.0] - 2026-12-30
 

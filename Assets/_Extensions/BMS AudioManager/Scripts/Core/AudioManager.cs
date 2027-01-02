@@ -419,6 +419,7 @@ public class AudioManager : MonoBehaviour
 
         // CALL THE TRACK METHOD
         // This will handle the actual playing of the track
+        if (attachTo == null) WarnIfOutOfRange(directClip != null ? directClip.name : trackName, spatialBlend, maxDistance);
         targetTrack.Play(trackNumber, trackName, volume, pitch, spatialBlend, fadeType, fadeDuration, fadeTarget, loop, attachTo, directClip, minDistance, maxDistance, loopCue, loopCueFade, filterFade, filterFadeCutoff);
         
         // Set parameters for the track -- parameters are updated in LateUpdate when fading 
@@ -619,6 +620,7 @@ public class AudioManager : MonoBehaviour
 
         SoundDefinition def = set.GetLevel(targetTrack.IntensityLevel);
         float spatialBlend = attachTo != null ? 1f : def.spatialBlend;
+        if (attachTo == null) WarnIfOutOfRange(set.name, spatialBlend, def.maxDistance);
         SetTrackParameters(trackType, new AudioTrackParamters(targetTrack.currentState, attachTo, -1, "", def.volume, def.pitch, spatialBlend, def.loop, 0f, 0f, 0f, set.name));
     }
 
@@ -670,6 +672,7 @@ public class AudioManager : MonoBehaviour
         if (alreadyPlaying || targetTrack.StemSet != set) return;
 
         float spatialBlend = attachTo != null ? 1f : set.spatialBlend;
+        if (attachTo == null) WarnIfOutOfRange(set.name, spatialBlend, set.maxDistance);
         SetTrackParameters(set.trackType, new AudioTrackParamters(targetTrack.currentState, attachTo, -1, "", set.volume, 1f, spatialBlend, set.loop, 0f, 0f, 0f, set.name));
     }
 
@@ -933,13 +936,14 @@ public class AudioManager : MonoBehaviour
         {
             // Use provided Vector3 position
             spawnPosition = position;
-            spatialBlend = Mathf.Max(spatialBlend, 0.1f); // Ensure some 3D when using world position
+            if (spatialBlend <= 0f) spatialBlend = 1f; // a position means nothing in 2D
             AudioDebug.Log($"[AudioManager] Using custom position: {position}");
         }
         else
         {
             // Default: Use AudioManager position
             spawnPosition = transform.position;
+            WarnIfOutOfRange(soundName, spatialBlend, maxDist);
             AudioDebug.Log($"[AudioManager] Using AudioManager default position with spatialBlend={spatialBlend}");
         }
         
@@ -982,9 +986,7 @@ public class AudioManager : MonoBehaviour
         if (spatialBlend > 0f)
         {
             // Set 3D audio properties
-            sfxSource.rolloffMode = AudioRolloffMode.Logarithmic;
-            sfxSource.minDistance = minDist;
-            sfxSource.maxDistance = maxDist;
+            AudioRolloff.Apply(sfxSource, minDist, maxDist);
             
             // Ensure other 3D settings are properly configured
             sfxSource.spread = 0f; // Directional sound
@@ -1013,6 +1015,25 @@ public class AudioManager : MonoBehaviour
         AudioDebug.Log($"[AudioManager] SFX '{soundName}' playing at {spawnPosition} - spatialBlend={sfxSource.spatialBlend}, minDist={sfxSource.minDistance}, maxDist={sfxSource.maxDistance}");
     }
 
+    /// <summary>
+    /// A position to give AudioEventManager.PlaySFX. There (0, 0, 0) means no position, so to play exactly at the
+    /// world's origin this moves it by a tenth of a millimetre.
+    /// </summary>
+    internal static Vector3 ExactPosition(Vector3 position)
+        => position == Vector3.zero ? new Vector3(0f, 0.0001f, 0f) : position;
+
+    /// <summary>
+    /// A 3D sound that isn't attached or given a position comes from the AudioManager. If that is further from the
+    /// listener than the sound's max distance nothing is heard, so say why.
+    /// </summary>
+    private void WarnIfOutOfRange(string soundName, float spatialBlend, float maxDistance)
+    {
+        if (spatialBlend < 1f) return;
+        AudioListener listener = FindAnyObjectByType<AudioListener>();
+        if (listener == null || Vector3.Distance(listener.transform.position, transform.position) < maxDistance) return;
+        AudioDebug.LogUsageWarning($"[AudioManager] '{soundName}' can't be heard: it is 3D with nothing to play from, so it plays at the AudioManager, which is further away than its Max Distance ({maxDistance}). Attach it, give it a position, or set its Spatial Blend to 0.");
+    }
+
     private IEnumerator PlaySoundEffectDelayed(float delay, AudioClip clip, float volume, float pitch, bool randomizePitch, float pitchRange, float spatialBlend, bool loop, Transform attachTo, Vector3 position, float minDist, float maxDist, string eventName)
     {
         AudioDebug.Log($"[AudioManager] Delaying SFX '{(clip != null ? clip.name : "null")}' for {delay}s");
@@ -1024,7 +1045,7 @@ public class AudioManager : MonoBehaviour
         float remaining = delay;
         while (true)
         {
-            if (attached && attachTo != null) position = attachTo.position;
+            if (attached && attachTo != null) position = ExactPosition(attachTo.position);
             if (!allSFXPaused) ignorePause = false;
             if (!allSFXPaused || ignorePause)
             {

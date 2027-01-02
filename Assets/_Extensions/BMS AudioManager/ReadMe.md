@@ -259,7 +259,7 @@ Attach to any GameObject to play, stop, or pause a track when the player enters 
 | Fade Duration / Target | Duration in seconds; what to fade |
 | Filter Fade / Cutoff | Sweep a low pass or high pass over the fade |
 | Volume / Pitch | Playback parameters (used when *Use Definition Defaults* is off) |
-| Spatial Blend | 0 = 2D, 1 = full 3D |
+| Spatial Blend | 0 = 2D, 1 = full 3D. An attached sound whose definition has 0 plays in 3D |
 | Play On Enabled | Auto-play when the GameObject activates |
 | Loop | Loop the track |
 | Collision Type | Trigger or Collision |
@@ -294,8 +294,8 @@ audioEventSender.AdjustParameters();
 | Loop | Looped playback |
 | Percentage Chance To Play | 0–100% probability |
 | Randomise Delay / Event Delay | Delay control |
-| Use Custom 3D Settings | Override min/max distances |
-| Use Custom Position | Play at a fixed world position |
+| Use Custom 3D Settings | Use this sender's min/max distances when *Use Definition Defaults* is off |
+| Use Custom Position | Play at a fixed world position, always in 3D |
 | Collision Type / Target Tag | Trigger or Collision zone setup |
 | Attach Sound To This Transform | Sound follows zone object |
 

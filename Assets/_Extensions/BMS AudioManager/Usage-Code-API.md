@@ -402,6 +402,12 @@ AudioEvent.Play(explosion);
 If the object a sound is attached to is destroyed or deactivated, a one-shot finishes where the object was and a
 looped sound stops. The same goes for tracks.
 
+**How 3D sounds fade with distance:** full volume up to `minDistance`, then half the level (-6 dB) each time the distance doubles,
+easing to silence at `maxDistance`. Tracks, stems and SFX all do this. To hear a sound from further away, raise `minDistance`.
+
+**A 3D sound that isn't attached or given a position** plays from wherever the AudioManager is. If that is further from the listener
+than `maxDistance` you won't hear it, and a warning in the console says so.
+
 ---
 
 ## AudioEventManager - Full Parameter Control
@@ -491,13 +497,15 @@ AudioEventManager.PlaySFX(
     0f,                               // delay (seconds)
     100f,                             // % chance to play (0–100)
     someTransform,                    // attach to transform (or null)
-    Vector3.zero,                     // world position (used if transform is null)
+    Vector3.zero,                     // world position if transform is null. Here (0, 0, 0) means none: see below
     1f,                               // min distance
     30f,                              // max distance
     "HitEffect",                      // event name
     hitDef.GetClipPool()              // directClips - REQUIRED (the clip pool)
 );
 ```
+
+In this call only, `Vector3.zero` means "no position". To play exactly at the world's origin use `AudioEvent.PlaySFX(def, Vector3.zero)`.
 
 ---
 

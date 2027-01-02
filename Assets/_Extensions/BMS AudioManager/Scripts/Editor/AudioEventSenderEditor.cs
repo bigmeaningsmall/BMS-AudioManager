@@ -25,10 +25,16 @@ public class AudioEventSenderEditor : Editor
                 EditorGUILayout.HelpBox(adjusts
                     ? "Playing uses the Sound Definition. Volume, pitch, spatial blend, loop and fade below are only for this zone's Adjust Parameters action."
                     : "Greyed out settings come from the Sound Definition. Untick to use the ones here instead.", MessageType.Info);
+
+            if (property.name == "spatialBlend" && (!fromDefinition || adjusts) && property.floatValue <= 0f && IsAttached)
+                EditorGUILayout.HelpBox("This is attached to something, but Spatial Blend is 0, so it will be 2D: as loud everywhere, wherever it is.", MessageType.Warning);
         }
 
         serializedObject.ApplyModifiedProperties();
     }
+
+    private bool IsAttached => serializedObject.FindProperty("attachToThisTransform").boolValue
+                               || serializedObject.FindProperty("transformToAttachTo").objectReferenceValue != null;
 
     private bool Adjusts(string action)
     {

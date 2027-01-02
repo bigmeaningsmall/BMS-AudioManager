@@ -426,7 +426,7 @@ public static class AudioEvent
     public static void PlaySFX(SoundDefinition def, Vector3 position)
     {
         if (def == null) { AudioDebug.LogUsageWarning("[AudioEvent] PlaySFX called with null SoundDefinition."); return; }
-        AudioEventManager.PlaySFX(null, def.NextSfxVolume(), def.pitch, def.randomizePitch, def.pitchRange, 1f, def.loop, def.NextSfxDelay(), def.percentChanceToPlay, null, position, def.minDistance, def.maxDistance, "", def.GetClipPool());
+        AudioEventManager.PlaySFX(null, def.NextSfxVolume(), def.pitch, def.randomizePitch, def.pitchRange, 1f, def.loop, def.NextSfxDelay(), def.percentChanceToPlay, null, AudioManager.ExactPosition(position), def.minDistance, def.maxDistance, "", def.GetClipPool());
     }
 
     /// <summary>
