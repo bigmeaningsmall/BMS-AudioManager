@@ -105,6 +105,9 @@ public class AudioManagerUsageExample : MonoBehaviour
     [ContextMenu("Track/Play ambient 3D (attached)")]
     private void PlayAmbient3D() => AudioEvent.PlayTrack(ambientTrack, attachPoint);
 
+    [ContextMenu("Track/Play ambient 3D (world position)")]
+    private void PlayAmbientAtPosition() => AudioEvent.PlayTrack(ambientTrack, attachPoint.position); // stays there
+
     [ContextMenu("Track/Play via SoundDefinition reference")]
     private void PlayTrackByRef() => AudioEvent.PlayTrack(trackDef);
 
@@ -336,6 +339,14 @@ public class AudioManagerUsageExample : MonoBehaviour
     [ContextMenu("SFX/One-shot 3D (world position)")]
     private void SfxAtPosition() => AudioEvent.PlaySFX(sfxOneShot, attachPoint.position);
 
+    // Metres right, up and forward, turning with attachPoint. Can also be set on the definition.
+    [ContextMenu("SFX/One-shot 3D (2m behind)")]
+    private void SfxBehind() => AudioEvent.PlaySFX(sfxOneShot, attachPoint, new Vector3(0f, 0f, -2f));
+
+    // Birds, creaks, distant shots...: 5 to 15 metres away, somewhere else each time
+    [ContextMenu("SFX/One-shot 3D (random position around)")]
+    private void SfxAround() => AudioEvent.PlaySFXAround(sfxOneShot, attachPoint, 15f, 5f);
+
     [ContextMenu("SFX/One-shot 3D (explicit distances)")]
     private void Sfx3DCustom() => AudioEvent.PlaySFX3D(sfxOneShot, attachPoint, 2f, 25f);
 
@@ -561,6 +572,7 @@ public class AudioManagerUsageExample : MonoBehaviour
         if (Button("Play music (defaults)", musicTrack != SoundId.None)) PlayMusic();
         if (Button("Play music @ 0.5 volume", musicTrack != SoundId.None)) PlayMusicQuiet();
         if (Button("Play ambient 3D (attached)", ambientTrack != SoundId.None)) PlayAmbient3D();
+        if (Button("Play ambient 3D (world pos)", ambientTrack != SoundId.None)) PlayAmbientAtPosition();
         if (Button("Play via SoundDefinition ref", trackDef != null)) PlayTrackByRef();
         if (Button("Play ref with a 3s fade", trackDef != null)) PlayTrackSlowFade();
         if (Button("Play ref with a filter fade (3s)", trackDef != null)) PlayTrackFilterFade();
@@ -645,6 +657,8 @@ public class AudioManagerUsageExample : MonoBehaviour
         if (Button("One-shot @ 0.5 volume", sfxOneShot != SoundId.None)) SfxQuiet();
         if (Button("One-shot 3D (attached)", sfxOneShot != SoundId.None)) Sfx3D();
         if (Button("One-shot 3D (world pos)", sfxOneShot != SoundId.None)) SfxAtPosition();
+        if (Button("One-shot 3D (2m behind)", sfxOneShot != SoundId.None)) SfxBehind();
+        if (Button("One-shot 3D (random around)", sfxOneShot != SoundId.None)) SfxAround();
         if (Button("One-shot 3D (custom dist)", sfxOneShot != SoundId.None)) Sfx3DCustom();
         if (Button("Looped (attached)", loopingSfx != SoundId.None)) SfxLooped();
         if (Button("Via SoundDefinition ref", sfxDef != null)) SfxByRef();

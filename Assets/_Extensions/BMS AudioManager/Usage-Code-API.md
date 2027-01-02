@@ -54,10 +54,15 @@ AudioEvent.PlayTrack(mainTheme, 0.8f);
 
 // Attached to a transform (auto-spatialised 3D)
 AudioEvent.PlayTrack(mainTheme, someTransform);
+AudioEvent.PlayTrack(mainTheme, someTransform, new Vector3(0f, 2f, 0f));   // 2m above it, moving and turning with it
+
+// At a world position (3D). It stays there, loops and all
+AudioEvent.PlayTrack(mainTheme, new Vector3(10f, 0f, 5f));
 
 // Smart dispatch - plays as a track or SFX depending on the definition's category
 AudioEvent.Play(mainTheme);
 AudioEvent.Play(mainTheme, someTransform);   // attached
+AudioEvent.Play(mainTheme, Vector3.zero);    // at a world position
 
 // SoundDefinition reference instead of a SoundId
 AudioEvent.PlayTrack(forestDef);
@@ -297,9 +302,10 @@ other version at the same position in the music. Your game decides *when* to cha
 // Start at level 0, on the channel level 0's definition belongs to
 AudioEvent.PlayIntensity(explorationMusic);
 
-// Start at a level / attached to a transform / on an explicit channel
+// Start at a level / attached to a transform / at a world position / on an explicit channel
 AudioEvent.PlayIntensity(explorationMusic, 1);
 AudioEvent.PlayIntensity(explorationMusic, 0, transform);
+AudioEvent.PlayIntensity(explorationMusic, 0, new Vector3(10f, 0f, 5f));
 AudioEvent.PlayIntensity(AudioTrackType.Aux1, explorationMusic);
 
 // Change level, using the set's fade - or your own (seconds)
@@ -331,10 +337,11 @@ fades layers in and out. Levels use the same calls as Intensity Sets.
 ```csharp
 [SerializeField] private StemSet battleMusic;
 
-// Start at level 0 / at a level / attached to a transform. The channel is set on the asset.
+// Start at level 0 / at a level / attached to a transform / at a world position. The channel is set on the asset.
 AudioEvent.PlayStems(battleMusic);
 AudioEvent.PlayStems(battleMusic, 2);
 AudioEvent.PlayStems(battleMusic, 0, transform);
+AudioEvent.PlayStems(battleMusic, 0, new Vector3(10f, 0f, 5f));
 
 // Change level, using the set's fade - or your own (seconds)
 AudioEvent.SetIntensity(AudioTrackType.BGM, 3);
@@ -367,7 +374,7 @@ float now = AudioManager.Instance.GetStemNow(AudioTrackType.BGM, "Drums");
 A SoundDefinition carries the variation parameters itself, so a single `PlaySFX(def)` is usually all
 you need. On the asset (under **SFX Variation & 3D**) you set: `clip` + `variations` (random pool),
 `randomizePitch` + `pitchRange`, `volumeRange`, `percentChanceToPlay`, `randomizeDelay` + `delay`, and
-`minDistance` / `maxDistance`. A gun, footstep set, or impact then plays with full variety from one call —
+`minDistance` / `maxDistance`, and the [position offset and random position](#offset-and-random-position). A gun, footstep set, or impact then plays with full variety from one call —
 no per-call parameters. (Override args like `PlaySFX(def, volume)` still take precedence where given.)
 
 ```csharp
@@ -386,11 +393,19 @@ AudioEvent.PlaySFX(explosion, playerTransform);
 // 3D - at a world position
 AudioEvent.PlaySFX(explosion, new Vector3(10f, 0f, 5f));
 
+// 3D - moved from a transform: metres right, up and forward, turning with it
+AudioEvent.PlaySFX(explosion, playerTransform, new Vector3(0f, 0f, -2f));   // 2m behind the player
+
+// 3D - somewhere random around a transform or a position, different each time. It stays where it lands
+AudioEvent.PlaySFXAround(explosion, playerTransform, 15f);                  // up to 15m away
+AudioEvent.PlaySFXAround(explosion, playerTransform, 15f, 5f, flat: true);  // 5 to 15m away, at the same height
+
 // 3D - explicit min/max distances
 AudioEvent.PlaySFX3D(explosion, thunderTransform, 5f, 100f);
 
 // Looped (stop via AudioManager.StopAllLoopedSFX / StopAllSFX)
 AudioEvent.PlayLoopedSFX(explosion, carTransform);
+AudioEvent.PlayLoopedSFX(explosion, new Vector3(10f, 0f, 5f));   // at a world position
 
 // SoundDefinition reference - random variation picked automatically from the def's pool
 AudioEvent.PlaySFX(footsteps, playerTransform);
@@ -401,6 +416,19 @@ AudioEvent.Play(explosion);
 
 If the object a sound is attached to is destroyed or deactivated, a one-shot finishes where the object was and a
 looped sound stops. The same goes for tracks.
+
+#### Offset and random position
+
+Set these once on the definition and every 3D play uses them, for tracks and SFX, from code and senders:
+
+- `positionOffset` moves the sound from where it is played: metres right, up and forward, turning with the object it is attached to.
+  The object's scale doesn't matter. At a world position the directions are the world's.
+- `randomRadius` makes each play land somewhere random within that many metres. `randomMinRadius` keeps it at least that far away, and
+  `randomFlat` keeps it level. An attached sound keeps its random position as it follows. To leave it behind instead, use `PlaySFXAround`.
+
+An offset in the call replaces the definition's, and the distances in `PlaySFXAround` replace its random position. Levels of an
+Intensity Set all play from where it started. A Stem Set has its own **Position Offset**. 2D sounds aren't moved, and neither are
+`AudioEventManager` calls, which only do what you pass them.
 
 **How 3D sounds fade with distance:** full volume up to `minDistance`, then half the level (-6 dB) each time the distance doubles,
 easing to silence at `maxDistance`. Tracks, stems and SFX all do this. To hear a sound from further away, raise `minDistance`.

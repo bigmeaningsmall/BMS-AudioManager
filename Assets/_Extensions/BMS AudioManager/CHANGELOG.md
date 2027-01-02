@@ -16,6 +16,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `AudioEvent.ClearEffects` clears a channel's distortion, filter, delay and reverb together.
 - The AudioTrack inspector has sliders for all three, and `AudioManagerUsageExample` has examples of each, including echoing out to a
   stop, music in the distance and a broken radio.
+- **Tracks at a world position.** `AudioEvent.PlayTrack(def, position)`, and the same for `Play`, `PlayIntensity`, `PlayStems` and
+  `PlayLoopedSFX`. Loops, crossfades, stems and levels all stay there. The track sender has a **Custom Position** like the SFX one.
+- **Position offset.** `SoundDefinition.positionOffset` moves a 3D sound from its object, turning with it, e.g. to head height or
+  behind the player. Or give one in the call: `AudioEvent.PlaySFX(def, transform, offset)`, also for `PlayTrack`.
+- **Random position.** With `SoundDefinition.randomRadius` each play lands somewhere else, with an optional minimum distance and a flat
+  option for sounds on the ground. `AudioEvent.PlaySFXAround(def, transform, radius)` does it from code, and leaves the sound there.
 - A console warning when a 3D sound can't be heard because it has nothing to play from and the AudioManager is out of its range.
 
 ### Changed
@@ -23,10 +29,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   everywhere. They sound the same as before up close, and ease out over the last part of the range. This covers tracks, stems and SFX.
 
 ### Fixed
+- **3D tracks were heard slightly on the wrong side.** The track prefab's Spread was 200, and above 180 Unity swaps left and right. It is
+  now 60, so they have a clear direction and stereo clips keep some width.
 - **Senders played attached sounds in 2D** when the definition's Spatial Blend was 0. They now play in 3D, like the same call in code.
   If you liked one in 2D, untick its attach setting.
 - **Custom Position on the SFX sender** was only 10% 3D when Spatial Blend was 0. It is now fully 3D.
 - **`PlaySFX(def, position)` at exactly (0, 0, 0)** played from the AudioManager. So did a Custom Position of (0, 0, 0).
+- **Sounds played at a position moved with the AudioManager** if it moved. They now stay put.
 
 ## [4.0.0] - 2026-12-30
 

@@ -35,7 +35,7 @@ A Unity audio management system featuring 3-source crossfading, an event-driven 
 - **5 Independent Tracks** - BGM, Ambient, Dialogue, Aux1, and Aux2 with separate state machines
 - **Full Fade Control** - FadeInOut and Crossfade types; target volume, pitch, or both
 - **SFX System** - Dynamic instantiation, looping, 3D positioning, pitch/volume randomisation, probability-based playback - all driven by the definition
-- **Spatial Audio** - Full 3D audio with transform attachment, distance attenuation, and world-position playback (tracks and SFX)
+- **Spatial Audio** - Full 3D audio with transform attachment, distance attenuation, world-position playback, offsets and random positions (tracks and SFX)
 - **Audio Mixer Routing** - Each track and SFX route to their own mixer group automatically
 - **Event-Driven Architecture** - Three API tiers from one-liner helpers to full event control
 - **Assignable Zone Actions** - Per-zone enter/exit actions (Play, Stop, Pause, Adjust) configurable in the Inspector
@@ -141,6 +141,7 @@ Stop/Pause/Adjust take an `AudioTrackType` because they act on a channel, not a 
 AudioEvent.PlayTrack(mainTheme);                  // definition defaults
 AudioEvent.PlayTrack(mainTheme, 0.8f);            // volume override
 AudioEvent.PlayTrack(mainTheme, someTransform);   // spatial attachment
+AudioEvent.PlayTrack(mainTheme, new Vector3(10, 0, 5));   // at a world position
 
 // Stop (channel-based)
 AudioEvent.StopTrack(AudioTrackType.BGM);
@@ -172,6 +173,8 @@ AudioEvent.PlaySFX(explosion, 0.8f);                                            
 // 3D positioned
 AudioEvent.PlaySFX(explosion, playerTransform);                                  // attached to transform
 AudioEvent.PlaySFX(explosion, new Vector3(10, 0, 5));                            // world position
+AudioEvent.PlaySFX(explosion, playerTransform, new Vector3(0, 0, -2));           // 2m behind, turning with it
+AudioEvent.PlaySFXAround(explosion, playerTransform, 15f, 5f);                   // somewhere random, 5 to 15m away
 
 // 3D with custom distance settings
 AudioEvent.PlaySFX3D(explosion, thunderLocation, 5f, 100f);
@@ -268,6 +271,7 @@ Attach to any GameObject to play, stop, or pause a track when the player enters 
 | On Exit Action | What to do when the target exits - same options as above |
 | Event Delay | Seconds to wait before playing |
 | Attach To This Transform | Audio follows this zone object |
+| Use Custom Position | Play at a fixed world position, always in 3D |
 
 **Public methods** (callable from scripts or UnityEvents):
 ```csharp

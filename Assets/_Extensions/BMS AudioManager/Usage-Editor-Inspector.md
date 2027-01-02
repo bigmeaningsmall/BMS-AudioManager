@@ -67,6 +67,7 @@ Use this to play, stop, or pause any track (BGM, Ambient, Dialogue, Aux1 or Aux2
 | **Filter Fade** / **Filter Fade Cutoff** | Sweep a filter over the fade, see [Filter Fades](#filter-fades---muffled-or-thin-transitions) |
 | **Attach To This Transform** | Audio source moves with this GameObject (good for 3D ambient zones). Looping sounds stop if it is destroyed or deactivated |
 | **Transform To Attach To** | Attach to a different specific transform instead |
+| **Use Custom Position** / **Custom Position** | Play at a fixed world position instead. Always 3D |
 | **Event Delay** | Seconds to wait before playing after trigger |
 | **Event Name** | Optional label shown in debug logs |
 
@@ -78,7 +79,7 @@ Use this to play, stop, or pause any track (BGM, Ambient, Dialogue, Aux1 or Aux2
 |---|---|---|
 | Volume, Pitch, Spatial Blend, Loop, Fade Type, Fade Duration, Fade Target, Filter Fade | Definition | **Sender** |
 | Track Type, Event Delay, attach settings | Sender | Sender |
-| Clip and variations, Loop Cue, 3D distances | Definition | Definition |
+| Clip and variations, Loop Cue, 3D distances, position offset and random position | Definition | Definition |
 
 - It isn't a mix: with it off, every setting in the first row comes from the sender, including any you left alone. A **Filter Fade**
   of `None` there means no filter, even if the definition has one.
@@ -97,6 +98,20 @@ This goes for tracks and for SFX senders.
   that is too far away to hear.
 - **Min Distance** is how close you have to be for full volume. Past it, the level halves (-6 dB) each time the distance doubles.
 - **Max Distance** is where it goes silent, easing out over the last part. To hear a sound from further away, raise Min Distance.
+- **Width:** 3D tracks use the **Spread** of the `Source AudioTrack` prefab: `60`. Lower is a tighter point, higher is wider and less
+  directional. Keep it under `180`, where left and right swap.
+
+**Moving a sound from where it is played.** These are on the Sound Definition, and both senders always use them:
+
+| Definition field | What it does |
+|---|---|
+| **Position Offset** | Metres right, up and forward of the object, turning with it. `0, 1.8, 0` is head height, `0, 0, -2` is behind |
+| **Random Radius** | Each play lands somewhere random within this many metres. `0` is off |
+| **Random Min Radius** | Never closer than this |
+| **Random Flat** | Keep it level, for sounds on the ground |
+
+For example, a bird call with **Random Radius** `15` and **Random Min Radius** `5`, attached to a forest zone, comes from a different tree
+each time. A Stem Set has its own **Position Offset**.
 
 ### Loop Cue - Seamless Loops for Tracks with Endings
 

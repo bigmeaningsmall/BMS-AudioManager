@@ -369,7 +369,13 @@ public class AudioManager : MonoBehaviour
         bool loopCueFade = false,
         FilterFade filterFade = FilterFade.None,
         float filterFadeCutoff = 0f)
+        => PlayTrackAt(trackType, trackNumber, trackName, volume, pitch, spatialBlend, fadeType, fadeDuration, fadeTarget, loop, delay, attachTo, eventName, directClip, minDistance, maxDistance, loopCue, loopCueFade, filterFade, filterFadeCutoff);
+
+    /// <summary>PlayTrack, for any kind of place.</summary>
+    internal void PlayTrackAt(AudioTrackType trackType, int trackNumber, string trackName, float volume, float pitch, float spatialBlend, FadeType fadeType, float fadeDuration, FadeTarget fadeTarget, bool loop, float delay, SoundPlace attachTo, string eventName, AudioClip directClip, float minDistance, float maxDistance, float loopCue, bool loopCueFade, FilterFade filterFade, float filterFadeCutoff)
     {
+        if (attachTo.IsPoint && spatialBlend <= 0f) spatialBlend = 1f; // a position means nothing in 2D
+
         // Cancel any existing delayed coroutine for this track type
         CancelDelayedTrack(trackType);
 
@@ -401,7 +407,7 @@ public class AudioManager : MonoBehaviour
             AudioDebug.Log($"[AudioManager] No delayed {trackType} event to cancel"); // Add this line too
         }
     }
-    private void PlayTrackImmediate(AudioTrackType trackType, Transform attachTo, int trackNumber, string trackName, float volume, float pitch, float spatialBlend, FadeType fadeType, float fadeDuration, FadeTarget fadeTarget, bool loop, string eventName, AudioClip directClip = null, float minDistance = 1f, float maxDistance = 500f, float loopCue = 0f, bool loopCueFade = false, FilterFade filterFade = FilterFade.None, float filterFadeCutoff = 0f)
+    private void PlayTrackImmediate(AudioTrackType trackType, SoundPlace attachTo, int trackNumber, string trackName, float volume, float pitch, float spatialBlend, FadeType fadeType, float fadeDuration, FadeTarget fadeTarget, bool loop, string eventName, AudioClip directClip = null, float minDistance = 1f, float maxDistance = 500f, float loopCue = 0f, bool loopCueFade = false, FilterFade filterFade = FilterFade.None, float filterFadeCutoff = 0f)
     {
         AudioTrack targetTrack = GetTrackByType(trackType);
         if (targetTrack == null)
@@ -411,7 +417,7 @@ public class AudioManager : MonoBehaviour
         }
 
         // The object can be destroyed during a delay
-        if (AudioFollow.IsMissing(attachTo))
+        if (attachTo.IsMissing)
         {
             AudioDebug.LogUsageWarning($"[AudioManager] {trackType} track not played: the object to attach it to is missing or was destroyed.");
             return;
@@ -419,15 +425,15 @@ public class AudioManager : MonoBehaviour
 
         // CALL THE TRACK METHOD
         // This will handle the actual playing of the track
-        if (attachTo == null) WarnIfOutOfRange(directClip != null ? directClip.name : trackName, spatialBlend, maxDistance);
+        if (attachTo.IsNone) WarnIfOutOfRange(directClip != null ? directClip.name : trackName, spatialBlend, maxDistance);
         targetTrack.Play(trackNumber, trackName, volume, pitch, spatialBlend, fadeType, fadeDuration, fadeTarget, loop, attachTo, directClip, minDistance, maxDistance, loopCue, loopCueFade, filterFade, filterFadeCutoff);
         
         // Set parameters for the track -- parameters are updated in LateUpdate when fading 
-        AudioTrackParamters newParams = new AudioTrackParamters(targetTrack.currentState, attachTo, trackNumber, trackName, volume, pitch, spatialBlend, loop, 0f, 0f, 0f, eventName);
+        AudioTrackParamters newParams = new AudioTrackParamters(targetTrack.currentState, attachTo.Target, trackNumber, trackName, volume, pitch, spatialBlend, loop, 0f, 0f, 0f, eventName);
         SetTrackParameters(trackType, newParams);
     }
     
-    private IEnumerator PlayTrackDelayed(float delay, AudioTrackType trackType, Transform attachTo, int trackNumber, string trackName, float volume, float pitch, float spatialBlend, FadeType fadeType, float fadeDuration, FadeTarget fadeTarget, bool loop, string eventName, AudioClip directClip = null, float minDistance = 1f, float maxDistance = 500f, float loopCue = 0f, bool loopCueFade = false, FilterFade filterFade = FilterFade.None, float filterFadeCutoff = 0f)
+    private IEnumerator PlayTrackDelayed(float delay, AudioTrackType trackType, SoundPlace attachTo, int trackNumber, string trackName, float volume, float pitch, float spatialBlend, FadeType fadeType, float fadeDuration, FadeTarget fadeTarget, bool loop, string eventName, AudioClip directClip = null, float minDistance = 1f, float maxDistance = 500f, float loopCue = 0f, bool loopCueFade = false, FilterFade filterFade = FilterFade.None, float filterFadeCutoff = 0f)
     {
         AudioDebug.Log($"[AudioManager] Delaying {trackType} track for {delay}s");
         yield return new WaitForSeconds(delay);
@@ -544,7 +550,13 @@ public class AudioManager : MonoBehaviour
         float delay = 0f, 
         Transform attachTo = null, 
         string eventName = "")
+        => AdjustTrackAt(trackType, volume, pitch, spatialBlend, fadeDuration, fadeTarget, loop, delay, attachTo, eventName);
+
+    /// <summary>AdjustTrack, for any kind of place. The track only moves if it isn't there already.</summary>
+    internal void AdjustTrackAt(AudioTrackType trackType, float volume, float pitch, float spatialBlend, float fadeDuration, FadeTarget fadeTarget, bool loop, float delay, SoundPlace attachTo, string eventName)
     {
+        if (attachTo.IsPoint && spatialBlend <= 0f) spatialBlend = 1f;
+
         // Cancel ANY existing delayed event for this track type
         CancelDelayedTrack(trackType);
         
@@ -559,7 +571,7 @@ public class AudioManager : MonoBehaviour
         }
     }
 
-    private void AdjustTrackImmediate(AudioTrackType trackType, Transform attachTo, float volume, float pitch, float spatialBlend, float fadeDuration, FadeTarget fadeTarget, bool loop, string eventName)
+    private void AdjustTrackImmediate(AudioTrackType trackType, SoundPlace attachTo, float volume, float pitch, float spatialBlend, float fadeDuration, FadeTarget fadeTarget, bool loop, string eventName)
     {
         AudioTrack targetTrack = GetTrackByType(trackType);
         if (targetTrack == null)
@@ -583,12 +595,12 @@ public class AudioManager : MonoBehaviour
                 eventName = currentParams.eventName;
             }
             
-            AudioTrackParamters updatedParams = new AudioTrackParamters(targetTrack.currentState, attachTo, tNum, tName, volume, pitch, spatialBlend, loop, 0f, 0f, 0f, eventName);
+            AudioTrackParamters updatedParams = new AudioTrackParamters(targetTrack.currentState, attachTo.Target, tNum, tName, volume, pitch, spatialBlend, loop, 0f, 0f, 0f, eventName);
             SetTrackParameters(trackType, updatedParams);
         }
     }
 
-    private IEnumerator AdjustTrackDelayed(float delay, AudioTrackType trackType, Transform attachTo, float volume, float pitch, float spatialBlend, float fadeDuration, FadeTarget fadeTarget, bool loop, string eventName)
+    private IEnumerator AdjustTrackDelayed(float delay, AudioTrackType trackType, SoundPlace attachTo, float volume, float pitch, float spatialBlend, float fadeDuration, FadeTarget fadeTarget, bool loop, string eventName)
     {
         AudioDebug.Log($"[AudioManager] Delaying {trackType} update for {delay}s");
         yield return new WaitForSeconds(delay);
@@ -603,6 +615,9 @@ public class AudioManager : MonoBehaviour
     // INTENSITY METHODS---------------------------------------------------------------------------------------
 
     private void PlayIntensity(AudioTrackType trackType, IntensitySet set, int level, Transform attachTo)
+        => PlayIntensityAt(trackType, set, level, attachTo);
+
+    internal void PlayIntensityAt(AudioTrackType trackType, IntensitySet set, int level, SoundPlace attachTo)
     {
         AudioTrack targetTrack = GetTrackByType(trackType);
         if (targetTrack == null)
@@ -619,9 +634,9 @@ public class AudioManager : MonoBehaviour
         if (alreadyPlaying || set == null || targetTrack.IntensitySet != set) return;
 
         SoundDefinition def = set.GetLevel(targetTrack.IntensityLevel);
-        float spatialBlend = attachTo != null ? 1f : def.spatialBlend;
-        if (attachTo == null) WarnIfOutOfRange(set.name, spatialBlend, def.maxDistance);
-        SetTrackParameters(trackType, new AudioTrackParamters(targetTrack.currentState, attachTo, -1, "", def.volume, def.pitch, spatialBlend, def.loop, 0f, 0f, 0f, set.name));
+        float spatialBlend = !attachTo.IsNone ? 1f : def.spatialBlend;
+        if (attachTo.IsNone) WarnIfOutOfRange(set.name, spatialBlend, def.maxDistance);
+        SetTrackParameters(trackType, new AudioTrackParamters(targetTrack.currentState, attachTo.Target, -1, "", def.volume, def.pitch, spatialBlend, def.loop, 0f, 0f, 0f, set.name));
     }
 
     private void SetIntensity(AudioTrackType trackType, int level, float fadeDuration)
@@ -652,6 +667,9 @@ public class AudioManager : MonoBehaviour
     // STEM METHODS---------------------------------------------------------------------------------------
 
     private void PlayStems(StemSet set, int level, Transform attachTo)
+        => PlayStemsAt(set, level, attachTo);
+
+    internal void PlayStemsAt(StemSet set, int level, SoundPlace attachTo)
     {
         if (set == null)
         {
@@ -671,9 +689,9 @@ public class AudioManager : MonoBehaviour
         targetTrack.PlayStems(set, level, attachTo);
         if (alreadyPlaying || targetTrack.StemSet != set) return;
 
-        float spatialBlend = attachTo != null ? 1f : set.spatialBlend;
-        if (attachTo == null) WarnIfOutOfRange(set.name, spatialBlend, set.maxDistance);
-        SetTrackParameters(set.trackType, new AudioTrackParamters(targetTrack.currentState, attachTo, -1, "", set.volume, 1f, spatialBlend, set.loop, 0f, 0f, 0f, set.name));
+        float spatialBlend = !attachTo.IsNone ? 1f : set.spatialBlend;
+        if (attachTo.IsNone) WarnIfOutOfRange(set.name, spatialBlend, set.maxDistance);
+        SetTrackParameters(set.trackType, new AudioTrackParamters(targetTrack.currentState, attachTo.Target, -1, "", set.volume, 1f, spatialBlend, set.loop, 0f, 0f, 0f, set.name));
     }
 
     private void SetStem(AudioTrackType trackType, string stemName, float volume, float fadeDuration)
@@ -873,6 +891,16 @@ public class AudioManager : MonoBehaviour
         string eventName = "",
         AudioClip[] directClips = null)
     {
+        // Here (0, 0, 0) means no position
+        SoundPlace place = attachTo != null ? SoundPlace.At(attachTo) : position != default ? SoundPlace.At(position) : default;
+        PlaySoundEffectAt(volume, pitch, randomizePitch, pitchRange, spatialBlend, loop, delay, percentChanceToPlay, place, minDist, maxDist, eventName, directClips);
+    }
+
+    /// <summary>PlaySoundEffect, for any kind of place.</summary>
+    internal void PlaySoundEffectAt(float volume, float pitch, bool randomizePitch, float pitchRange, float spatialBlend, bool loop, float delay, float percentChanceToPlay, SoundPlace place, float minDist, float maxDist, string eventName, AudioClip[] directClips)
+    {
+        if (place.IsPoint && spatialBlend <= 0f) spatialBlend = 1f; // a position means nothing in 2D
+
         // Check if the sound should play based on the percentage chance
         if (percentChanceToPlay < 100f)
         {
@@ -903,16 +931,16 @@ public class AudioManager : MonoBehaviour
 
         if (delay <= 0f)
         {
-            PlaySoundEffectImmediate(selectedClip, volume, pitch, randomizePitch, pitchRange, spatialBlend, loop, attachTo, position, minDist, maxDist, eventName);
+            PlaySoundEffectImmediate(selectedClip, volume, pitch, randomizePitch, pitchRange, spatialBlend, loop, place, minDist, maxDist, eventName);
         }
         else
         {
-            Coroutine dc = StartCoroutine(PlaySoundEffectDelayed(delay, selectedClip, volume, pitch, randomizePitch, pitchRange, spatialBlend, loop, attachTo, position, minDist, maxDist, eventName));
+            Coroutine dc = StartCoroutine(PlaySoundEffectDelayed(delay, selectedClip, volume, pitch, randomizePitch, pitchRange, spatialBlend, loop, place, minDist, maxDist, eventName));
             delayedSFXCoroutines.Add(dc);
         }
     }
 
-    private void PlaySoundEffectImmediate(AudioClip clip, float volume, float pitch, bool randomizePitch, float pitchRange, float spatialBlend, bool loop, Transform attachTo, Vector3 position, float minDist, float maxDist, string eventName)
+    private void PlaySoundEffectImmediate(AudioClip clip, float volume, float pitch, bool randomizePitch, float pitchRange, float spatialBlend, bool loop, SoundPlace place, float minDist, float maxDist, string eventName)
     {
         if (clip == null)
         {
@@ -923,33 +951,17 @@ public class AudioManager : MonoBehaviour
         string soundName = clip.name;
         AudioDebug.Log($"Playing sound effect '{soundName}' with volume {volume}, pitch {pitch}, spatial blend {spatialBlend}, loop {loop}");
 
-        // Determine position
-        Vector3 spawnPosition;
-
-        if (attachTo != null)
+        if (place.IsMissing) place = default;
+        if (place.IsNone)
         {
-            // Use specified transform position (AudioFollow keeps it there)
-            spawnPosition = attachTo.position;
-            AudioDebug.Log($"[AudioManager] Attaching SFX to: {attachTo.name}");
-        }
-        else if (position != default(Vector3))
-        {
-            // Use provided Vector3 position
-            spawnPosition = position;
-            if (spatialBlend <= 0f) spatialBlend = 1f; // a position means nothing in 2D
-            AudioDebug.Log($"[AudioManager] Using custom position: {position}");
-        }
-        else
-        {
-            // Default: Use AudioManager position
-            spawnPosition = transform.position;
             WarnIfOutOfRange(soundName, spatialBlend, maxDist);
-            AudioDebug.Log($"[AudioManager] Using AudioManager default position with spatialBlend={spatialBlend}");
+            if (place.IsMoved && spatialBlend > 0f) place = place.From(transform);
         }
-        
+
+        Vector3 spawnPosition = place.IsNone ? transform.position : place.Position;
         GameObject sfxObject = Instantiate(soundEffectPrefab, spawnPosition, Quaternion.identity, transform);
         AudioSource sfxSource = sfxObject.GetComponent<AudioSource>();
-        AudioFollow.Attach(sfxSource, attachTo, endLoop: true);
+        AudioFollow.Attach(sfxSource, place, endLoop: true);
 
         // Route to the SFX mixer group
         if (sfxSource != null && sfxMixerGroup != null)
@@ -1034,18 +1046,19 @@ public class AudioManager : MonoBehaviour
         AudioDebug.LogUsageWarning($"[AudioManager] '{soundName}' can't be heard: it is 3D with nothing to play from, so it plays at the AudioManager, which is further away than its Max Distance ({maxDistance}). Attach it, give it a position, or set its Spatial Blend to 0.");
     }
 
-    private IEnumerator PlaySoundEffectDelayed(float delay, AudioClip clip, float volume, float pitch, bool randomizePitch, float pitchRange, float spatialBlend, bool loop, Transform attachTo, Vector3 position, float minDist, float maxDist, string eventName)
+    private IEnumerator PlaySoundEffectDelayed(float delay, AudioClip clip, float volume, float pitch, bool randomizePitch, float pitchRange, float spatialBlend, bool loop, SoundPlace place, float minDist, float maxDist, string eventName)
     {
         AudioDebug.Log($"[AudioManager] Delaying SFX '{(clip != null ? clip.name : "null")}' for {delay}s");
 
         // Count down by hand so pausing SFX holds it. One asked for while SFX are already paused (e.g. a
         // menu sound) counts down as normal, just as an undelayed one plays straight away.
         bool ignorePause = allSFXPaused;
-        bool attached = attachTo != null;
+        bool attached = place.IsObject && !place.IsMissing;
+        Vector3 position = default;
         float remaining = delay;
         while (true)
         {
-            if (attached && attachTo != null) position = ExactPosition(attachTo.position);
+            if (attached && !place.IsMissing) position = place.Position;
             if (!allSFXPaused) ignorePause = false;
             if (!allSFXPaused || ignorePause)
             {
@@ -1056,13 +1069,17 @@ public class AudioManager : MonoBehaviour
         }
 
         // The object went away during the delay: a loop has nothing to belong to, a one-shot plays where it was
-        if (attached && attachTo == null && loop) yield break;
+        if (attached && place.IsMissing)
+        {
+            if (loop) yield break;
+            place = SoundPlace.At(position);
+        }
 
         // Remove this coroutine from tracking list
         delayedSFXCoroutines.RemoveAll(c => c == null);
 
         AudioDebug.Log($"[AudioManager] Executing delayed SFX '{(clip != null ? clip.name : "null")}'");
-        PlaySoundEffectImmediate(clip, volume, pitch, randomizePitch, pitchRange, spatialBlend, loop, attachTo, position, minDist, maxDist, eventName);
+        PlaySoundEffectImmediate(clip, volume, pitch, randomizePitch, pitchRange, spatialBlend, loop, place, minDist, maxDist, eventName);
     }
 
     

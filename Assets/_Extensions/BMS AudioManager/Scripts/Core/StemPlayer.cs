@@ -136,7 +136,7 @@ internal class StemPlayer
 
         foreach (Layer layer in layers)
         {
-            layer.source = layer == leader ? source : track.CreateAudioSource(AudioFollow.TargetOf(source), layer.stem.clip);
+            layer.source = layer == leader ? source : track.CreateAudioSource(AudioFollow.PlaceOf(source), layer.stem.clip);
             SetUp(layer, layer.source);
         }
         source.gameObject.AddComponent<AudioStems>().Player = this;
@@ -438,7 +438,7 @@ internal class StemPlayer
 
         foreach (Layer layer in layers)
         {
-            layer.next = track.CreateAudioSource(AudioFollow.TargetOf(leader.source), layer.stem.clip);
+            layer.next = track.CreateAudioSource(AudioFollow.PlaceOf(leader.source), layer.stem.clip);
             SetUp(layer, layer.next);
             layer.next.volume = 0f; // until Apply
         }
@@ -528,7 +528,7 @@ internal class StemPlayer
         if (other == null || other == source) return;
         other.spatialBlend = source.spatialBlend;
         AudioRolloff.Copy(source, other);
-        AudioFollow.Attach(other, AudioFollow.TargetOf(source));
+        AudioFollow.Attach(other, AudioFollow.PlaceOf(source));
         other.transform.position = source.transform.position;
     }
 

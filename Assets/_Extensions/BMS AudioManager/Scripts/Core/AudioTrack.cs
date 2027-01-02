@@ -167,13 +167,13 @@ public class AudioTrack : MonoBehaviour
     /// Play method with 3-source safety system - STATE BASED -
     /// </summary>
     public void Play(int trackNumber, string trackName, float volume, float pitch, float spatialBlend,
-                     FadeType fadeType, float fadeDuration, FadeTarget fadeTarget, bool loop, Transform attachTo, AudioClip directClip = null,
+                     FadeType fadeType, float fadeDuration, FadeTarget fadeTarget, bool loop, SoundPlace attachTo, AudioClip directClip = null,
                      float minDistance = 1f, float maxDistance = 500f, float loopCue = 0f, bool loopCueFade = false,
                      FilterFade filterFade = FilterFade.None, float filterFadeCutoff = 0f)
     {
         AudioDebug.Log($"[Track] Play called - Current State: {currentState}, FadeType: {fadeType}");
 
-        if (AudioFollow.IsMissing(attachTo))
+        if (attachTo.IsMissing)
         {
             AudioDebug.LogUsageWarning($"[AudioTrack] {trackType} track not played: the object to attach it to is missing or was destroyed.");
             return;
@@ -195,7 +195,7 @@ public class AudioTrack : MonoBehaviour
     }
 
     private void PlayClip(AudioClip clip, float volume, float pitch, float spatialBlend, FadeType fadeType, float fadeDuration,
-        FadeTarget fadeTarget, LoopSettings loopSettings, Transform attachTo, float minDistance, float maxDistance)
+        FadeTarget fadeTarget, LoopSettings loopSettings, SoundPlace attachTo, float minDistance, float maxDistance)
     {
         // Store target settings
         targetVolume = volume;
@@ -204,6 +204,9 @@ public class AudioTrack : MonoBehaviour
         currentMinDistance = minDistance;
         currentMaxDistance = maxDistance;
         isLooping = loopSettings.loop;
+
+        // With nothing to play from, a 3D sound's offset is from the AudioManager
+        if (attachTo.IsNone && attachTo.IsMoved && spatialBlend > 0f) attachTo = attachTo.From(audioManager.transform);
         
         // This replaces any intensity or stem set (PlayIntensity and PlayStems set their own again afterwards)
         ClearIntensity();
@@ -510,7 +513,7 @@ public class AudioTrack : MonoBehaviour
     /// Update the parameters of the playing sound, with optional fading. During a transition this applies to
     /// the incoming sound, and the outgoing one is turned up or down with it. While paused it takes effect on resume.
     /// </summary>
-    public void UpdateParameters(Transform newAttachTo, float newVolume, float newPitch, 
+    public void UpdateParameters(SoundPlace newAttachTo, float newVolume, float newPitch, 
         float newSpatialBlend, float fadeDuration, FadeTarget fadeTarget, bool newLoop, string eventName)
     {
         AudioDebug.Log($"[Track] UpdateParameters called - Current State: {currentState}");
@@ -528,7 +531,7 @@ public class AudioTrack : MonoBehaviour
         isLooping = newLoop;
         
         // These change straight away
-        if (newAttachTo != null) AudioFollow.Attach(source, newAttachTo);
+        if (!newAttachTo.IsNone && !newAttachTo.IsSameSpot(AudioFollow.PlaceOf(source))) AudioFollow.Attach(source, newAttachTo);
         SetLooping(source, newLoop);
         ApplyRolloff(source, newSpatialBlend);
         
@@ -614,14 +617,14 @@ public class AudioTrack : MonoBehaviour
     
     /// <summary>Holds a play request until the running crossfade finishes. Only the latest one is kept.</summary>
     private void QueuePlay(AudioClip clip, float volume, float pitch, float spatialBlend,
-        FadeType fadeType, float fadeDuration, FadeTarget fadeTarget, LoopSettings loop, Transform attachTo)
+        FadeType fadeType, float fadeDuration, FadeTarget fadeTarget, LoopSettings loop, SoundPlace attachTo)
     {
         // Fields, so adjusting the track in the meantime applies to the queued sound too
         pendingVolume = volume;
         pendingPitch = pitch;
         pendingPlayAction = () =>
         {
-            if (AudioFollow.IsMissing(attachTo))
+            if (attachTo.IsMissing)
             {
                 AudioDebug.LogUsageWarning($"[AudioTrack] Queued {trackType} track not played: the object to attach it to was destroyed.");
                 return;
@@ -635,7 +638,7 @@ public class AudioTrack : MonoBehaviour
     }
 
     private void HandlePlayDuringCrossfade(AudioClip clip, float volume, float pitch, float spatialBlend,
-        FadeType fadeType, float fadeDuration, FadeTarget fadeTarget, LoopSettings loop, Transform attachTo)
+        FadeType fadeType, float fadeDuration, FadeTarget fadeTarget, LoopSettings loop, SoundPlace attachTo)
     {
         AudioDebug.Log("[Track] Handling Play during crossfade - 3-source safety engaged");
 
@@ -686,7 +689,7 @@ public class AudioTrack : MonoBehaviour
     }
     
     private void HandlePlayDuringFadeOut(AudioClip clip, float volume, float pitch, float spatialBlend,
-        FadeType fadeType, float fadeDuration, FadeTarget fadeTarget, LoopSettings loop, Transform attachTo)
+        FadeType fadeType, float fadeDuration, FadeTarget fadeTarget, LoopSettings loop, SoundPlace attachTo)
     {
         // Stop all active coroutines - sources freeze at current volumes
         if (mainCoroutine != null) { StopCoroutine(mainCoroutine); mainCoroutine = null; }
@@ -792,7 +795,7 @@ public class AudioTrack : MonoBehaviour
     // ==================== STATE TRANSITION METHODS ====================
 
     private void StartFromStopped(AudioClip clip, float volume, float pitch, float spatialBlend,
-        float fadeDuration, FadeTarget fadeTarget, LoopSettings loop, Transform attachTo)
+        float fadeDuration, FadeTarget fadeTarget, LoopSettings loop, SoundPlace attachTo)
     {
         AudioDebug.Log($"[DEBUG] StartFromStopped called - fadeTarget: {fadeTarget}, fadeDuration: {fadeDuration}");
     
@@ -832,7 +835,7 @@ public class AudioTrack : MonoBehaviour
     }
     
     private void StartCrossfade(AudioClip clip, float volume, float pitch, float spatialBlend,
-        float fadeDuration, FadeTarget fadeTarget, LoopSettings loop, Transform attachTo)
+        float fadeDuration, FadeTarget fadeTarget, LoopSettings loop, SoundPlace attachTo)
     {
         AudioDebug.Log("[Track] Starting crossfade - enforcing 3-source limit");
 
@@ -888,7 +891,7 @@ public class AudioTrack : MonoBehaviour
     }
     
     private void StartFadeOutIn(AudioClip clip, float volume, float pitch, float spatialBlend,
-        float fadeDuration, FadeTarget fadeTarget, LoopSettings loop, Transform attachTo)
+        float fadeDuration, FadeTarget fadeTarget, LoopSettings loop, SoundPlace attachTo)
     {
         AudioDebug.Log("[Track] Starting Fade Out/In transition");
 
@@ -1095,7 +1098,7 @@ public class AudioTrack : MonoBehaviour
     }
 
     private IEnumerator FadeOutThenFadeIn(AudioClip newClip, float volume,
-        float pitch, float spatialBlend, float fadeOutDuration, float fadeInDuration, FadeTarget fadeTarget, LoopSettings loop, Transform attachTo)
+        float pitch, float spatialBlend, float fadeOutDuration, float fadeInDuration, FadeTarget fadeTarget, LoopSettings loop, SoundPlace attachTo)
     {
         // Pre-create the incoming source as cue (but don't play yet)
         cueSource = CreateAudioSource(attachTo, newClip);
@@ -1429,7 +1432,7 @@ public class AudioTrack : MonoBehaviour
     internal AudioSource CreateLoopCopy(AudioSource source)
     {
         if (AudioFollow.HasLostTarget(source)) return null; // about to be stopped
-        AudioSource copy = CreateAudioSource(AudioFollow.TargetOf(source), source.clip);
+        AudioSource copy = CreateAudioSource(AudioFollow.PlaceOf(source), source.clip);
         if (copy == null) return null;
 
         copy.clip = source.clip;
@@ -1470,7 +1473,7 @@ public class AudioTrack : MonoBehaviour
     private const float ALIGN_EARLY = 0.02f;
 
     private IntensitySet intensitySet;
-    private Transform intensityAttachTo;
+    private SoundPlace intensityAttachTo;
     private int playingLevel = -1;      // level in the main/cue source
     private int targetLevel = -1;       // level last asked for
     private float switchFade;
@@ -1498,21 +1501,21 @@ public class AudioTrack : MonoBehaviour
     /// Start an intensity set at a level, using that level's own fade settings. If the set is already
     /// playing this only changes the level.
     /// </summary>
-    public void PlayIntensity(IntensitySet set, int level, Transform attachTo)
+    public void PlayIntensity(IntensitySet set, int level, SoundPlace attachTo)
     {
         if (set == null || set.LevelCount == 0)
         {
             AudioDebug.LogUsageWarning("[AudioTrack] PlayIntensity needs an Intensity Set with at least one level.");
             return;
         }
-        if (AudioFollow.IsMissing(attachTo))
+        if (attachTo.IsMissing)
         {
             AudioDebug.LogUsageWarning($"[AudioTrack] Intensity Set '{set.name}' not played: the object to attach it to is missing or was destroyed.");
             return;
         }
 
         bool paused = currentState == AudioTrackState.Paused || currentState == AudioTrackState.FadeToPause;
-        if (set == intensitySet && attachTo == intensityAttachTo && !paused)
+        if (set == intensitySet && attachTo.IsSameSpot(intensityAttachTo) && !paused)
         {
             SetIntensity(level);
             return;
@@ -1526,9 +1529,9 @@ public class AudioTrack : MonoBehaviour
             return;
         }
 
-        float spatialBlend = attachTo != null ? 1f : def.spatialBlend;
+        float spatialBlend = !attachTo.IsNone ? 1f : def.spatialBlend;
         Play(-1, "", def.volume, def.pitch, spatialBlend, def.fadeType, def.fadeDuration, def.fadeTarget, def.loop,
-            attachTo, def.GetClip(), def.minDistance, def.maxDistance, def.loopCue, def.loopCueFade, def.filterFade, def.filterFadeCutoff);
+            attachTo.Moved(def), def.GetClip(), def.minDistance, def.maxDistance, def.loopCue, def.loopCueFade, def.filterFade, def.filterFadeCutoff);
 
         intensitySet = set;
         intensityAttachTo = attachTo;
@@ -1572,7 +1575,7 @@ public class AudioTrack : MonoBehaviour
     {
         CancelReady();
         intensitySet = null;
-        intensityAttachTo = null;
+        intensityAttachTo = default;
         playingLevel = targetLevel = -1;
     }
 
@@ -1657,7 +1660,7 @@ public class AudioTrack : MonoBehaviour
         readyPosition = start % period;
         readyStart = now + wait;
 
-        AudioSource source = CreateAudioSource(AudioFollow.TargetOf(mainSource), clip);
+        AudioSource source = CreateAudioSource(AudioFollow.PlaceOf(mainSource), clip);
         if (source == null) return;
 
         source.clip = clip;
@@ -1726,7 +1729,7 @@ public class AudioTrack : MonoBehaviour
     #region STEMS
 
     private StemSet stemSet;
-    private Transform stemsAttachTo;
+    private SoundPlace stemsAttachTo;
     private int stemLevel = -1;     // level last asked for
     private float[] stemMix;        // volume last asked for, per stem. A queued set starts from this.
 
@@ -1740,7 +1743,7 @@ public class AudioTrack : MonoBehaviour
     /// Start a stem set at a level. If the set is already playing this only changes the level. All its stems
     /// play as one sound on this track, so stop, pause, adjust and other plays treat it like any other.
     /// </summary>
-    public void PlayStems(StemSet set, int level, Transform attachTo)
+    public void PlayStems(StemSet set, int level, SoundPlace attachTo)
     {
         int longest = set != null ? set.LongestStem : -1;
         if (longest < 0)
@@ -1748,14 +1751,14 @@ public class AudioTrack : MonoBehaviour
             AudioDebug.LogUsageWarning("[AudioTrack] PlayStems needs a Stem Set with at least one clip.");
             return;
         }
-        if (AudioFollow.IsMissing(attachTo))
+        if (attachTo.IsMissing)
         {
             AudioDebug.LogUsageWarning($"[AudioTrack] Stem Set '{set.name}' not played: the object to attach it to is missing or was destroyed.");
             return;
         }
 
         bool paused = currentState == AudioTrackState.Paused || currentState == AudioTrackState.FadeToPause;
-        if (set == stemSet && attachTo == stemsAttachTo && !paused)
+        if (set == stemSet && attachTo.IsSameSpot(stemsAttachTo) && !paused)
         {
             if (set.LevelCount > 0) SetStemLevel(level, -1f);
             return;
@@ -1765,8 +1768,8 @@ public class AudioTrack : MonoBehaviour
         float[] mix = new float[set.StemCount];
         for (int i = 0; i < mix.Length; i++) mix[i] = set.GetLevelVolume(level, i);
 
-        PlayClip(set.stems[longest].clip, set.volume, 1f, attachTo != null ? 1f : set.spatialBlend, set.startFadeType, set.startFade,
-            FadeTarget.FadeVolume, new LoopSettings(set, mix), attachTo, set.minDistance, set.maxDistance);
+        PlayClip(set.stems[longest].clip, set.volume, 1f, !attachTo.IsNone ? 1f : set.spatialBlend, set.startFadeType, set.startFade,
+            FadeTarget.FadeVolume, new LoopSettings(set, mix), attachTo.Moved(set.positionOffset), set.minDistance, set.maxDistance);
 
         stemSet = set;
         stemsAttachTo = attachTo;
@@ -1834,7 +1837,7 @@ public class AudioTrack : MonoBehaviour
     private void ClearStems()
     {
         stemSet = null;
-        stemsAttachTo = null;
+        stemsAttachTo = default;
         stemLevel = -1;
         stemMix = null;
     }
@@ -2060,7 +2063,7 @@ public class AudioTrack : MonoBehaviour
         return null;
     }
     
-    internal AudioSource CreateAudioSource(Transform attachTo = null, AudioClip clip = null)
+    internal AudioSource CreateAudioSource(SoundPlace attachTo = default, AudioClip clip = null)
     {
         GameObject prefab = trackType switch
         {

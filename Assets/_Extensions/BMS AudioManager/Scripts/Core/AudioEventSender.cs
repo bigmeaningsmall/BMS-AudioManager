@@ -14,6 +14,9 @@ public class AudioEventSender : MonoBehaviour
     [Header("Attach The AudioSource to Transform -  Null to Attach to AudioManager")]
     public bool attachToThisTransform;
     public Transform transformToAttachTo;
+    [Tooltip("Play at a fixed position in the world instead. Always 3D.")]
+    public bool useCustomPosition = false;
+    public Vector3 customPosition = Vector3.zero;
     [Space(10)]
     [Header("Sound Definition (required)")]
     [Tooltip("Asset-safe reference to the clip + its defaults. Required - this sender plays nothing without it.")]
@@ -182,6 +185,10 @@ public class AudioEventSender : MonoBehaviour
         PlayTrack();
     }
 
+    private SoundPlace Place => useCustomPosition ? SoundPlace.At(customPosition)
+        : attachToThisTransform ? SoundPlace.At(transform)
+        : transformToAttachTo != null ? SoundPlace.At(transformToAttachTo) : default;
+
     private void PlayTrack()
     {
         if (soundDefinition == null)
@@ -190,16 +197,7 @@ public class AudioEventSender : MonoBehaviour
             return;
         }
 
-        Transform targetTransform = null;
-
-        if (attachToThisTransform)
-        {
-            targetTransform = this.transform;
-        }
-        else if (transformToAttachTo != null)
-        {
-            targetTransform = transformToAttachTo;
-        }
+        SoundPlace place = Place.Moved(soundDefinition);
 
         // The SoundDefinition supplies the clip directly (asset-safe). Playback params come from
         // the definition's defaults unless the user opts to override with the inspector values.
@@ -220,7 +218,7 @@ public class AudioEventSender : MonoBehaviour
         {
             useVolume = soundDefinition.volume;
             usePitch = soundDefinition.pitch;
-            useSpatialBlend = targetTransform != null ? soundDefinition.PlacedSpatialBlend : soundDefinition.spatialBlend;
+            useSpatialBlend = !place.IsNone ? soundDefinition.PlacedSpatialBlend : soundDefinition.spatialBlend;
             useLoop = soundDefinition.loop;
             useFadeType = soundDefinition.fadeType;
             useFadeDuration = soundDefinition.fadeDuration;
@@ -233,7 +231,7 @@ public class AudioEventSender : MonoBehaviour
         useMinDistance = soundDefinition.minDistance;
         useMaxDistance = soundDefinition.maxDistance;
 
-        AudioEventManager.PlayTrack(audioTrackType, -1, "", useVolume, usePitch, useSpatialBlend, useFadeType, useFadeDuration, useFadeTarget, useLoop, eventDelay, targetTransform, eventName, directClip, useMinDistance, useMaxDistance, soundDefinition.loopCue, soundDefinition.loopCueFade, useFilterFade, useFilterFadeCutoff);
+        AudioEvent.SendTrack(audioTrackType, useVolume, usePitch, useSpatialBlend, useFadeType, useFadeDuration, useFadeTarget, useLoop, eventDelay, place, eventName, directClip, useMinDistance, useMaxDistance, soundDefinition.loopCue, soundDefinition.loopCueFade, useFilterFade, useFilterFadeCutoff);
         startedPlayback = true;
 
     }
@@ -308,19 +306,14 @@ public class AudioEventSender : MonoBehaviour
 
     private void AdjustTrackParameters(){
         
-        Transform targetTransform = null;
-    
-        if (attachToThisTransform)
-        {
-            targetTransform = this.transform;
-        }
-        else if (transformToAttachTo != null)
-        {
-            targetTransform = transformToAttachTo;
-        }
-        
+        // Only used if the track isn't there already, so it keeps the random position it was played at
+        SoundPlace place = soundDefinition != null ? Place.Moved(soundDefinition.positionOffset) : Place;
+
         //send the UpdateParameters Event with parameters from the inspector
-        AudioEventManager.AdjustTrack(audioTrackType, volume, pitch, spatialBlend, fadeDuration, fadeTarget, loop, eventDelay, targetTransform, eventName);
+        if (!place.IsPoint && !place.IsMoved)
+            AudioEventManager.AdjustTrack(audioTrackType, volume, pitch, spatialBlend, fadeDuration, fadeTarget, loop, eventDelay, place.Target, eventName);
+        else if (AudioManager.Instance != null)
+            AudioManager.Instance.AdjustTrackAt(audioTrackType, volume, pitch, spatialBlend, fadeDuration, fadeTarget, loop, eventDelay, place, eventName);
     }
     
     

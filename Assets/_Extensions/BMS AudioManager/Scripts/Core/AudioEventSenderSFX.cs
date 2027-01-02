@@ -182,26 +182,11 @@ public class AudioEventSenderSFX : MonoBehaviour, IAudioEventSender
         // 1. This transform (if enabled)
         // 2. Custom transform (if provided) 
         // 3. AudioManager transform (default)
-        Transform attachTo = null;
-        Vector3 position = default;
-    
-        if (useCustomPosition)
-        {
-            // Use custom Vector3 position, will attach to AudioManager
-            position = AudioManager.ExactPosition(customPosition);
-        }
-        else if (attachSoundToThisTransform)
-        {
-            // Attach to this EventSender's transform
-            attachTo = this.transform;
-        }
-        else if (transformToAttachTo != null)
-        {
-            // Attach to specified custom transform
-            attachTo = transformToAttachTo;
-        }
-        // else: attachTo remains null, AudioManager will use its own transform (default behavior)
-    
+        SoundPlace place = useCustomPosition ? SoundPlace.At(customPosition)
+            : attachSoundToThisTransform ? SoundPlace.At(transform)
+            : transformToAttachTo != null ? SoundPlace.At(transformToAttachTo) : default;
+        place = place.Moved(soundDefinition);
+
         // The SoundDefinition supplies the clip pool directly - asset-safe, no string lookup
         AudioClip[] directClips = soundDefinition.GetClipPool();
 
@@ -215,7 +200,7 @@ public class AudioEventSenderSFX : MonoBehaviour, IAudioEventSender
             usePitch          = soundDefinition.pitch;
             useRandomisePitch = soundDefinition.randomizePitch;
             usePitchRange     = soundDefinition.pitchRange;
-            useSpatialBlend   = attachTo != null || useCustomPosition ? soundDefinition.PlacedSpatialBlend : soundDefinition.spatialBlend;
+            useSpatialBlend   = !place.IsNone ? soundDefinition.PlacedSpatialBlend : soundDefinition.spatialBlend;
             useLoop           = soundDefinition.loop;
             useDelay          = soundDefinition.NextSfxDelay();
             useChance         = soundDefinition.percentChanceToPlay;
@@ -236,10 +221,8 @@ public class AudioEventSenderSFX : MonoBehaviour, IAudioEventSender
             maxDist           = useCustom3DSettings ? maxDistance : 500f;
         }
 
-        AudioDebug.Log($"[EventSender] SFX attachment: attachTo={(attachTo?.name ?? "AudioManager(default)")}, position={position}, spatialBlend={useSpatialBlend}");
-
-        // Send the PlaySFX Event (soundName is null - clips are provided directly)
-        AudioEventManager.PlaySFX(null, useVolume, usePitch, useRandomisePitch, usePitchRange, useSpatialBlend, useLoop, useDelay, useChance, attachTo, position, minDist, maxDist, eventName, directClips);
+        // Send the PlaySFX Event
+        AudioEvent.SendSFX(useVolume, usePitch, useRandomisePitch, usePitchRange, useSpatialBlend, useLoop, useDelay, useChance, place, minDist, maxDist, eventName, directClips);
     }
     
     // Interface methods to call SFX management functions:

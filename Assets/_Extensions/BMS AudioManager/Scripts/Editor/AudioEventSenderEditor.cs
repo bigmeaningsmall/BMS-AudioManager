@@ -33,8 +33,10 @@ public class AudioEventSenderEditor : Editor
         serializedObject.ApplyModifiedProperties();
     }
 
-    private bool IsAttached => serializedObject.FindProperty("attachToThisTransform").boolValue
-                               || serializedObject.FindProperty("transformToAttachTo").objectReferenceValue != null;
+    // A custom position replaces these, and is always 3D
+    private bool IsAttached => !serializedObject.FindProperty("useCustomPosition").boolValue
+                               && (serializedObject.FindProperty("attachToThisTransform").boolValue
+                                   || serializedObject.FindProperty("transformToAttachTo").objectReferenceValue != null);
 
     private bool Adjusts(string action)
     {

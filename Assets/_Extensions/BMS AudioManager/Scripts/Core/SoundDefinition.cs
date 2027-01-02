@@ -90,6 +90,14 @@ public class SoundDefinition : ScriptableObject
     [Range(0f, 100f)] public float minDistance = 1f;
     [Tooltip("Silent from this distance on.")]
     [Range(1f, 500f)] public float maxDistance = 500f;
+    [Tooltip("Moves the sound from where it is played, in metres: right, up and forward. Turns with the object it is attached to, e.g. Y 1.8 for head height, Z -2 for behind.")]
+    public Vector3 positionOffset = Vector3.zero;
+    [Tooltip("Each play lands somewhere random within this many metres. 0 = off. Attached sounds keep that distance as they follow.")]
+    [Min(0f)] public float randomRadius = 0f;
+    [Tooltip("The random position is never closer than this.")]
+    [Min(0f)] public float randomMinRadius = 0f;
+    [Tooltip("Keep the random position level, for sounds on the ground.")]
+    public bool randomFlat = false;
 
     /// <summary>Volume for this play - jittered within +/- volumeRange when set, else the base volume.</summary>
     public float NextSfxVolume()
@@ -104,6 +112,9 @@ public class SoundDefinition : ScriptableObject
     /// way so the retrieval strategy (direct ref now, Addressables later) stays swappable here.
     /// </summary>
     public AudioClip GetClip() => clip;
+
+    /// <summary>Where the next play lands, in metres from where it is played.</summary>
+    internal Vector3 NextRandomOffset() => SoundPlace.RandomOffset(randomRadius, randomMinRadius, randomFlat);
 
     /// <summary>
     /// Spatial blend for playing attached to something or at a position: the definition's own, or fully 3D if that is 0,

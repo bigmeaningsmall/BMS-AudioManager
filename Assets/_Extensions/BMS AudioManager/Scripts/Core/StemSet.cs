@@ -54,6 +54,8 @@ public class StemSet : ScriptableObject
     [Range(0f, 1f)] public float spatialBlend = 0f;
     [Min(0f)] public float minDistance = 1f;
     [Min(0f)] public float maxDistance = 500f;
+    [Tooltip("3D only. Moves the set from where it is played, in metres: right, up and forward. Turns with the object it is attached to.")]
+    public Vector3 positionOffset = Vector3.zero;
 
     [Header("Changing the Mix")]
     [Tooltip("Seconds to fade stems when the level changes or a stem is set.")]

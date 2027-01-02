@@ -19,8 +19,8 @@ public static class AudioEvent
     public static void PlayTrack(SoundDefinition def)
     {
         if (def == null) { AudioDebug.LogUsageWarning("[AudioEvent] PlayTrack called with null SoundDefinition."); return; }
-        AudioEventManager.PlayTrack(def.TrackType, -1, "", def.volume, def.pitch, def.spatialBlend,
-            def.fadeType, def.fadeDuration, def.fadeTarget, def.loop, 0f, null, "", def.GetRandomClip(), def.minDistance, def.maxDistance, def.loopCue, def.loopCueFade, def.filterFade, def.filterFadeCutoff);
+        SendTrack(def.TrackType, def.volume, def.pitch, def.spatialBlend,
+            def.fadeType, def.fadeDuration, def.fadeTarget, def.loop, 0f, default(SoundPlace).Moved(def), "", def.GetRandomClip(), def.minDistance, def.maxDistance, def.loopCue, def.loopCueFade, def.filterFade, def.filterFadeCutoff);
     }
 
     /// <summary>
@@ -29,8 +29,8 @@ public static class AudioEvent
     public static void PlayTrack(SoundDefinition def, float volume)
     {
         if (def == null) { AudioDebug.LogUsageWarning("[AudioEvent] PlayTrack called with null SoundDefinition."); return; }
-        AudioEventManager.PlayTrack(def.TrackType, -1, "", volume, def.pitch, def.spatialBlend,
-            def.fadeType, def.fadeDuration, def.fadeTarget, def.loop, 0f, null, "", def.GetRandomClip(), def.minDistance, def.maxDistance, def.loopCue, def.loopCueFade, def.filterFade, def.filterFadeCutoff);
+        SendTrack(def.TrackType, volume, def.pitch, def.spatialBlend,
+            def.fadeType, def.fadeDuration, def.fadeTarget, def.loop, 0f, default(SoundPlace).Moved(def), "", def.GetRandomClip(), def.minDistance, def.maxDistance, def.loopCue, def.loopCueFade, def.filterFade, def.filterFadeCutoff);
     }
 
     /// <summary>
@@ -39,8 +39,8 @@ public static class AudioEvent
     public static void PlayTrack(SoundDefinition def, float volume, float fadeDuration)
     {
         if (def == null) { AudioDebug.LogUsageWarning("[AudioEvent] PlayTrack called with null SoundDefinition."); return; }
-        AudioEventManager.PlayTrack(def.TrackType, -1, "", volume, def.pitch, def.spatialBlend,
-            def.fadeType, fadeDuration, def.fadeTarget, def.loop, 0f, null, "", def.GetRandomClip(), def.minDistance, def.maxDistance, def.loopCue, def.loopCueFade, def.filterFade, def.filterFadeCutoff);
+        SendTrack(def.TrackType, volume, def.pitch, def.spatialBlend,
+            def.fadeType, fadeDuration, def.fadeTarget, def.loop, 0f, default(SoundPlace).Moved(def), "", def.GetRandomClip(), def.minDistance, def.maxDistance, def.loopCue, def.loopCueFade, def.filterFade, def.filterFadeCutoff);
     }
 
     /// <summary>
@@ -49,10 +49,31 @@ public static class AudioEvent
     public static void PlayTrack(SoundDefinition def, Transform attachTo)
     {
         if (def == null) { AudioDebug.LogUsageWarning("[AudioEvent] PlayTrack called with null SoundDefinition."); return; }
-        float spatialBlend = attachTo != null ? 1f : def.spatialBlend;
-        AudioEventManager.PlayTrack(def.TrackType, -1, "", def.volume, def.pitch, spatialBlend,
-            def.fadeType, def.fadeDuration, def.fadeTarget, def.loop, 0f, attachTo, "", def.GetRandomClip(), def.minDistance, def.maxDistance, def.loopCue, def.loopCueFade, def.filterFade, def.filterFadeCutoff);
+        PlayTrack(def, SoundPlace.At(attachTo).Moved(def));
     }
+
+    /// <summary>
+    /// Play a SoundDefinition attached to a transform, moved from it. The offset replaces the definition's.
+    /// </summary>
+    /// <param name="offset">Metres to the right, up and forward of the transform, turning with it.</param>
+    public static void PlayTrack(SoundDefinition def, Transform attachTo, Vector3 offset)
+    {
+        if (def == null) { AudioDebug.LogUsageWarning("[AudioEvent] PlayTrack called with null SoundDefinition."); return; }
+        PlayTrack(def, SoundPlace.At(attachTo).Moved(offset, def.NextRandomOffset()));
+    }
+
+    /// <summary>
+    /// Play a SoundDefinition at a world position (3D).
+    /// </summary>
+    public static void PlayTrack(SoundDefinition def, Vector3 position)
+    {
+        if (def == null) { AudioDebug.LogUsageWarning("[AudioEvent] PlayTrack called with null SoundDefinition."); return; }
+        PlayTrack(def, SoundPlace.At(position).Moved(def));
+    }
+
+    private static void PlayTrack(SoundDefinition def, SoundPlace place)
+        => SendTrack(def.TrackType, def.volume, def.pitch, place.IsNone ? def.spatialBlend : 1f,
+            def.fadeType, def.fadeDuration, def.fadeTarget, def.loop, 0f, place, "", def.GetRandomClip(), def.minDistance, def.maxDistance, def.loopCue, def.loopCueFade, def.filterFade, def.filterFadeCutoff);
 
     /// <summary>
     /// Play a SoundDefinition on an explicit channel (override the definition's own type).
@@ -60,8 +81,8 @@ public static class AudioEvent
     public static void PlayTrack(AudioTrackType trackType, SoundDefinition def)
     {
         if (def == null) { AudioDebug.LogUsageWarning("[AudioEvent] PlayTrack called with null SoundDefinition."); return; }
-        AudioEventManager.PlayTrack(trackType, -1, "", def.volume, def.pitch, def.spatialBlend,
-            def.fadeType, def.fadeDuration, def.fadeTarget, def.loop, 0f, null, "", def.GetRandomClip(), def.minDistance, def.maxDistance, def.loopCue, def.loopCueFade, def.filterFade, def.filterFadeCutoff);
+        SendTrack(trackType, def.volume, def.pitch, def.spatialBlend,
+            def.fadeType, def.fadeDuration, def.fadeTarget, def.loop, 0f, default(SoundPlace).Moved(def), "", def.GetRandomClip(), def.minDistance, def.maxDistance, def.loopCue, def.loopCueFade, def.filterFade, def.filterFadeCutoff);
     }
 
     /// <summary>
@@ -74,9 +95,32 @@ public static class AudioEvent
         FilterFade? filterFade = null, float filterFadeCutoff = 0f)
     {
         if (def == null) { AudioDebug.LogUsageWarning("[AudioEvent] PlayTrackFull called with null SoundDefinition."); return; }
-        AudioEventManager.PlayTrack(def.TrackType, -1, "", volume, pitch, spatialBlend,
-            fadeType, fadeDuration, fadeTarget, loop, delay, attachTo, eventName, def.GetRandomClip(), def.minDistance, def.maxDistance, def.loopCue, def.loopCueFade,
+        SendTrack(def.TrackType, volume, pitch, spatialBlend,
+            fadeType, fadeDuration, fadeTarget, loop, delay, SoundPlace.At(attachTo).Moved(def), eventName, def.GetRandomClip(), def.minDistance, def.maxDistance, def.loopCue, def.loopCueFade,
             filterFade ?? def.filterFade, filterFade.HasValue ? filterFadeCutoff : def.filterFadeCutoff);
+    }
+
+    /// <summary>
+    /// The PlayTrack event, or straight to the AudioManager for a place the event can't describe.
+    /// </summary>
+    internal static void SendTrack(AudioTrackType trackType, float volume, float pitch, float spatialBlend,
+        FadeType fadeType, float fadeDuration, FadeTarget fadeTarget, bool loop, float delay, SoundPlace place, string eventName,
+        AudioClip clip, float minDistance, float maxDistance, float loopCue, bool loopCueFade, FilterFade filterFade, float filterFadeCutoff)
+    {
+        bool moved = place.IsMoved && !(place.IsNone && spatialBlend <= 0f);
+        if (!place.IsPoint && !moved)
+            AudioEventManager.PlayTrack(trackType, -1, "", volume, pitch, spatialBlend, fadeType, fadeDuration, fadeTarget, loop, delay,
+                place.Target, eventName, clip, minDistance, maxDistance, loopCue, loopCueFade, filterFade, filterFadeCutoff);
+        else if (HasManager("PlayTrack"))
+            AudioManager.Instance.PlayTrackAt(trackType, -1, "", volume, pitch, spatialBlend, fadeType, fadeDuration, fadeTarget, loop, delay,
+                place, eventName, clip, minDistance, maxDistance, loopCue, loopCueFade, filterFade, filterFadeCutoff);
+    }
+
+    private static bool HasManager(string caller)
+    {
+        if (AudioManager.Instance != null) return true;
+        AudioDebug.LogUsageWarning($"[AudioEvent] {caller} - no AudioManager in scene yet.");
+        return false;
     }
 
     // ==================== INTENSITY ====================
@@ -99,6 +143,16 @@ public static class AudioEvent
     {
         if (AudioEventManager.PlayIntensity == null) { AudioDebug.LogUsageWarning("[AudioEvent] PlayIntensity - no AudioManager in scene yet."); return; }
         AudioEventManager.PlayIntensity(trackType, set, level, attachTo);
+    }
+
+    /// <summary>
+    /// Play an Intensity Set at a world position (3D), on the channel its first level belongs to.
+    /// </summary>
+    public static void PlayIntensity(IntensitySet set, int level, Vector3 position)
+    {
+        SoundDefinition first = set != null ? set.GetLevel(0) : null;
+        if (first == null) { AudioDebug.LogUsageWarning("[AudioEvent] PlayIntensity needs an Intensity Set with a sound in level 0."); return; }
+        if (HasManager("PlayIntensity")) AudioManager.Instance.PlayIntensityAt(first.TrackType, set, level, SoundPlace.At(position));
     }
 
     /// <summary>
@@ -127,6 +181,14 @@ public static class AudioEvent
     {
         if (AudioEventManager.PlayStems == null) { AudioDebug.LogUsageWarning("[AudioEvent] PlayStems - no AudioManager in scene yet."); return; }
         AudioEventManager.PlayStems(set, level, attachTo);
+    }
+
+    /// <summary>
+    /// Play a Stem Set at a world position (3D).
+    /// </summary>
+    public static void PlayStems(StemSet set, int level, Vector3 position)
+    {
+        if (HasManager("PlayStems")) AudioManager.Instance.PlayStemsAt(set, level, SoundPlace.At(position));
     }
 
     /// <summary>
@@ -398,7 +460,7 @@ public static class AudioEvent
     public static void PlaySFX(SoundDefinition def)
     {
         if (def == null) { AudioDebug.LogUsageWarning("[AudioEvent] PlaySFX called with null SoundDefinition."); return; }
-        AudioEventManager.PlaySFX(null, def.NextSfxVolume(), def.pitch, def.randomizePitch, def.pitchRange, def.spatialBlend, def.loop, def.NextSfxDelay(), def.percentChanceToPlay, null, Vector3.zero, def.minDistance, def.maxDistance, "", def.GetClipPool());
+        PlaySFX(def, default(SoundPlace).Moved(def), def.loop);
     }
 
     /// <summary>
@@ -407,7 +469,7 @@ public static class AudioEvent
     public static void PlaySFX(SoundDefinition def, float volume)
     {
         if (def == null) { AudioDebug.LogUsageWarning("[AudioEvent] PlaySFX called with null SoundDefinition."); return; }
-        AudioEventManager.PlaySFX(null, volume, def.pitch, def.randomizePitch, def.pitchRange, def.spatialBlend, def.loop, def.NextSfxDelay(), def.percentChanceToPlay, null, Vector3.zero, def.minDistance, def.maxDistance, "", def.GetClipPool());
+        SendSFX(volume, def.pitch, def.randomizePitch, def.pitchRange, def.spatialBlend, def.loop, def.NextSfxDelay(), def.percentChanceToPlay, default(SoundPlace).Moved(def), def.minDistance, def.maxDistance, "", def.GetClipPool());
     }
 
     /// <summary>
@@ -416,8 +478,17 @@ public static class AudioEvent
     public static void PlaySFX(SoundDefinition def, Transform attachTo)
     {
         if (def == null) { AudioDebug.LogUsageWarning("[AudioEvent] PlaySFX called with null SoundDefinition."); return; }
-        float spatialBlend = attachTo != null ? 1f : def.spatialBlend;
-        AudioEventManager.PlaySFX(null, def.NextSfxVolume(), def.pitch, def.randomizePitch, def.pitchRange, spatialBlend, def.loop, def.NextSfxDelay(), def.percentChanceToPlay, attachTo, Vector3.zero, def.minDistance, def.maxDistance, "", def.GetClipPool());
+        PlaySFX(def, At(attachTo).Moved(def), def.loop);
+    }
+
+    /// <summary>
+    /// Play a SoundDefinition SFX attached to a transform, moved from it. The offset replaces the definition's.
+    /// </summary>
+    /// <param name="offset">Metres to the right, up and forward of the transform, turning with it.</param>
+    public static void PlaySFX(SoundDefinition def, Transform attachTo, Vector3 offset)
+    {
+        if (def == null) { AudioDebug.LogUsageWarning("[AudioEvent] PlaySFX called with null SoundDefinition."); return; }
+        PlaySFX(def, At(attachTo).Moved(offset, def.NextRandomOffset()), def.loop);
     }
 
     /// <summary>
@@ -426,7 +497,31 @@ public static class AudioEvent
     public static void PlaySFX(SoundDefinition def, Vector3 position)
     {
         if (def == null) { AudioDebug.LogUsageWarning("[AudioEvent] PlaySFX called with null SoundDefinition."); return; }
-        AudioEventManager.PlaySFX(null, def.NextSfxVolume(), def.pitch, def.randomizePitch, def.pitchRange, 1f, def.loop, def.NextSfxDelay(), def.percentChanceToPlay, null, AudioManager.ExactPosition(position), def.minDistance, def.maxDistance, "", def.GetClipPool());
+        PlaySFX(def, SoundPlace.At(position).Moved(def), def.loop);
+    }
+
+    /// <summary>
+    /// Play a SoundDefinition SFX somewhere random around a transform (3D). It stays where it landed rather than following,
+    /// e.g. birds around the player. The distances replace the definition's.
+    /// </summary>
+    /// <param name="radius">Furthest it can be, in metres.</param>
+    /// <param name="minRadius">Closest it can be.</param>
+    /// <param name="flat">Keep it level with the transform.</param>
+    public static void PlaySFXAround(SoundDefinition def, Transform around, float radius, float minRadius = 0f, bool flat = false)
+    {
+        if (around == null) { AudioDebug.LogUsageWarning("[AudioEvent] PlaySFXAround called with no transform."); return; }
+        if (def == null) { AudioDebug.LogUsageWarning("[AudioEvent] PlaySFXAround called with null SoundDefinition."); return; }
+        SoundPlace centre = SoundPlace.At(SoundPlace.At(around).Moved(def.positionOffset).Position);
+        PlaySFX(def, centre.Moved(Vector3.zero, SoundPlace.RandomOffset(radius, minRadius, flat)), def.loop);
+    }
+
+    /// <summary>
+    /// Play a SoundDefinition SFX somewhere random around a world position (3D).
+    /// </summary>
+    public static void PlaySFXAround(SoundDefinition def, Vector3 centre, float radius, float minRadius = 0f, bool flat = false)
+    {
+        if (def == null) { AudioDebug.LogUsageWarning("[AudioEvent] PlaySFXAround called with null SoundDefinition."); return; }
+        PlaySFX(def, SoundPlace.At(centre).Moved(def.positionOffset, SoundPlace.RandomOffset(radius, minRadius, flat)), def.loop);
     }
 
     /// <summary>
@@ -435,7 +530,7 @@ public static class AudioEvent
     public static void PlaySFX3D(SoundDefinition def, Transform attachTo, float minDist, float maxDist)
     {
         if (def == null) { AudioDebug.LogUsageWarning("[AudioEvent] PlaySFX3D called with null SoundDefinition."); return; }
-        AudioEventManager.PlaySFX(null, def.NextSfxVolume(), def.pitch, def.randomizePitch, def.pitchRange, 1f, def.loop, def.NextSfxDelay(), def.percentChanceToPlay, attachTo, Vector3.zero, minDist, maxDist, "", def.GetClipPool());
+        SendSFX(def.NextSfxVolume(), def.pitch, def.randomizePitch, def.pitchRange, 1f, def.loop, def.NextSfxDelay(), def.percentChanceToPlay, At(attachTo).Moved(def), minDist, maxDist, "", def.GetClipPool());
     }
 
     /// <summary>
@@ -444,8 +539,36 @@ public static class AudioEvent
     public static void PlayLoopedSFX(SoundDefinition def, Transform attachTo = null)
     {
         if (def == null) { AudioDebug.LogUsageWarning("[AudioEvent] PlayLoopedSFX called with null SoundDefinition."); return; }
-        float spatialBlend = attachTo != null ? 1f : def.spatialBlend;
-        AudioEventManager.PlaySFX(null, def.NextSfxVolume(), def.pitch, def.randomizePitch, def.pitchRange, spatialBlend, true, def.NextSfxDelay(), def.percentChanceToPlay, attachTo, Vector3.zero, def.minDistance, def.maxDistance, "", def.GetClipPool());
+        PlaySFX(def, At(attachTo).Moved(def), true);
+    }
+
+    /// <summary>
+    /// Play a looped SoundDefinition SFX at a world position (3D). Forces loop on.
+    /// </summary>
+    public static void PlayLoopedSFX(SoundDefinition def, Vector3 position)
+    {
+        if (def == null) { AudioDebug.LogUsageWarning("[AudioEvent] PlayLoopedSFX called with null SoundDefinition."); return; }
+        PlaySFX(def, SoundPlace.At(position).Moved(def), true);
+    }
+
+    // A missing object counts as not attached for SFX
+    private static SoundPlace At(Transform attachTo) => attachTo != null ? SoundPlace.At(attachTo) : default;
+
+    private static void PlaySFX(SoundDefinition def, SoundPlace place, bool loop)
+        => SendSFX(def.NextSfxVolume(), def.pitch, def.randomizePitch, def.pitchRange, place.IsNone ? def.spatialBlend : 1f, loop, def.NextSfxDelay(), def.percentChanceToPlay, place, def.minDistance, def.maxDistance, "", def.GetClipPool());
+
+    /// <summary>
+    /// The PlaySFX event, or straight to the AudioManager for a place the event can't describe.
+    /// </summary>
+    internal static void SendSFX(float volume, float pitch, bool randomizePitch, float pitchRange, float spatialBlend, bool loop, float delay, float percentChanceToPlay, SoundPlace place, float minDist, float maxDist, string eventName, AudioClip[] clips)
+    {
+        bool moved = place.IsMoved && !(place.IsNone && spatialBlend <= 0f);
+        if (place.IsPoint)
+            AudioEventManager.PlaySFX(null, volume, pitch, randomizePitch, pitchRange, spatialBlend, loop, delay, percentChanceToPlay, null, AudioManager.ExactPosition(place.Position), minDist, maxDist, eventName, clips);
+        else if (!moved)
+            AudioEventManager.PlaySFX(null, volume, pitch, randomizePitch, pitchRange, spatialBlend, loop, delay, percentChanceToPlay, place.Target, Vector3.zero, minDist, maxDist, eventName, clips);
+        else if (HasManager("PlaySFX"))
+            AudioManager.Instance.PlaySoundEffectAt(volume, pitch, randomizePitch, pitchRange, spatialBlend, loop, delay, percentChanceToPlay, place, minDist, maxDist, eventName, clips);
     }
 
     // ==================== SoundId (typed, string-free) OVERLOADS ====================
@@ -495,6 +618,15 @@ public static class AudioEvent
         else PlayTrack(def, attachTo);
     }
 
+    /// <summary>Play a sound by id at a world position - routed to a track or SFX by its category.</summary>
+    public static void Play(SoundId id, Vector3 position)
+    {
+        SoundDefinition def = Resolve(id, "Play");
+        if (def == null) return;
+        if (def.audioType == AudioType.SFX) PlaySFX(def, position);
+        else PlayTrack(def, position);
+    }
+
     // ---- Explicit track ----
 
     public static void PlayTrack(SoundId id)
@@ -513,6 +645,18 @@ public static class AudioEvent
     {
         SoundDefinition def = Resolve(id, "PlayTrack");
         if (def != null) PlayTrack(def, attachTo);
+    }
+
+    public static void PlayTrack(SoundId id, Transform attachTo, Vector3 offset)
+    {
+        SoundDefinition def = Resolve(id, "PlayTrack");
+        if (def != null) PlayTrack(def, attachTo, offset);
+    }
+
+    public static void PlayTrack(SoundId id, Vector3 position)
+    {
+        SoundDefinition def = Resolve(id, "PlayTrack");
+        if (def != null) PlayTrack(def, position);
     }
 
     /// <summary>Stop the channel this sound plays on, using the definition's own fade settings.</summary>
@@ -548,6 +692,24 @@ public static class AudioEvent
         if (def != null) PlaySFX(def, position);
     }
 
+    public static void PlaySFX(SoundId id, Transform attachTo, Vector3 offset)
+    {
+        SoundDefinition def = Resolve(id, "PlaySFX");
+        if (def != null) PlaySFX(def, attachTo, offset);
+    }
+
+    public static void PlaySFXAround(SoundId id, Transform around, float radius, float minRadius = 0f, bool flat = false)
+    {
+        SoundDefinition def = Resolve(id, "PlaySFXAround");
+        if (def != null) PlaySFXAround(def, around, radius, minRadius, flat);
+    }
+
+    public static void PlaySFXAround(SoundId id, Vector3 centre, float radius, float minRadius = 0f, bool flat = false)
+    {
+        SoundDefinition def = Resolve(id, "PlaySFXAround");
+        if (def != null) PlaySFXAround(def, centre, radius, minRadius, flat);
+    }
+
     public static void PlaySFX3D(SoundId id, Transform attachTo, float minDist, float maxDist)
     {
         SoundDefinition def = Resolve(id, "PlaySFX3D");
@@ -558,5 +720,11 @@ public static class AudioEvent
     {
         SoundDefinition def = Resolve(id, "PlayLoopedSFX");
         if (def != null) PlayLoopedSFX(def, attachTo);
+    }
+
+    public static void PlayLoopedSFX(SoundId id, Vector3 position)
+    {
+        SoundDefinition def = Resolve(id, "PlayLoopedSFX");
+        if (def != null) PlayLoopedSFX(def, position);
     }
 }
